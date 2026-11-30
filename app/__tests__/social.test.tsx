@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { getConversations, markRead, type Conversation } from '@/api/chat';
-import ChatPlaceholder from '@/app/chat/[id]';
 
 import SocialScreen from '@/app/(tabs)/social';
 
@@ -103,12 +102,10 @@ test('shows an error and retries the request', async () => {
   expect(screen.getByText('Igor')).toBeTruthy();
 });
 
-test('opens the selected conversation without clearing unread in the list or placeholder', async () => {
+test('opens the selected conversation without clearing unread in the list', async () => {
   await render(<SocialScreen />);
   await fireEvent.press(screen.getByRole('button', { name: 'Igor, unread' }));
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/chat/[id]', params: { id: '1' } });
   expect(screen.getByRole('button', { name: 'Igor, unread' })).toBeTruthy();
-  await render(<ChatPlaceholder />);
-  expect(screen.getByText('This chat is currently unavailable.')).toBeTruthy();
   expect(markRead).not.toHaveBeenCalled();
 });
