@@ -19,6 +19,15 @@ const open = async (id: string) => {
   await render(<GameDetailScreen />);
 };
 
+// The mock games start at fixed times today (the confirmed one at 19:00). Pin the clock to noon,
+// or between about 18:45 and 21:00 that game reads "starting soon" and these tests fail.
+beforeAll(() => {
+  const noon = new Date();
+  noon.setHours(12, 0, 0, 0);
+  jest.useFakeTimers({ now: noon, advanceTimers: true });
+});
+afterAll(() => jest.useRealTimers());
+
 beforeEach(() => resetMockGames());
 
 describe('Join and Leave', () => {
