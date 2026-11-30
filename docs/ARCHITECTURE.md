@@ -280,11 +280,10 @@ erDiagram
     uuid location_id FK
     timestamptz starts_at "always with timezone"
     int duration_minutes "60, 90 or 120"
-    int max_players
-    int min_players "game confirms at this count"
+    int max_players "2 to 30"
     skill_level skill_level
     text notes
-    game_status status "open, confirmed, full, cancelled, completed"
+    game_status status "open, confirmed, full, cancelled, completed; confirmed at half the spots"
   }
   GAME_PLAYERS {
     uuid game_id PK "with user_id, stops double-joining"
@@ -369,7 +368,7 @@ erDiagram
 | Table | In charge of |
 |---|---|
 | **PROFILES** | One row per student: name, photo, home campus, when they confirmed they're 18+ (no birthdate), and who can message them (`dm_privacy`: friends only by default, or everyone; only you can change yours). Its `id` is the same as their sign-in id, which links the login to the profile. A database trigger creates it at sign-up. Two people who blocked each other can't read each other's profile, so each looks "not found" to the other; in game rosters and chats their profile comes back empty and the app shows "Hidden player". |
-| **GAMES** | One row per posted game: who hosts, sport, place, start time, length, player limits and status. |
+| **GAMES** | One row per posted game: who hosts, sport, place, start time (at most 14 days ahead), length, how many players (2 to 30) and status. A trigger on `GAME_PLAYERS` (`sync_game_status`) keeps the status `confirmed` once half the spots are joined (rounded up, at least 2) and `open` below that, whichever way players joined or left; cancelled, full and completed games are left alone. Migration: `*_game_rules.sql`; tests: `supabase/tests/game_rules.test.sql`. |
 | **GAME_PLAYERS** | Who is in which game: one row per person per game, with their status (joined, waitlisted, left). Counting the `joined` rows gives the spots filled. |
 | **LOCATIONS** | The fixed list of campus spots (Panther Field, Rec Center…), their photos and their coordinates. Games pick one instead of typing an address; the Map tab uses the coordinates to drop a pin per game (see [ADR 0004](./adr/0004-map-tab.md)). |
 | **SPORTS** | The list of sports the app offers. |
@@ -383,11 +382,11 @@ erDiagram
 | **REPORTS** | Reports of players, games and messages for the team to review in the Supabase dashboard. The app can send reports but can't read any, not even your own. Required by the App Store. |
 | **PUSH_TOKENS** | Each phone's address for push notifications. One student can have several phones. |
 
-**The only way to add games and players:** `GAMES` and `GAME_PLAYERS` have no insert policy, so the app can't add rows itself. It calls these database functions (RPCs) instead. Each one uses the signed-in user (`auth.uid()`), never a user id sent by the app. Migration: `supabase/migrations/*_game_rpcs.sql`; tests: `supabase/tests/game_rpcs.test.sql`.
+**The only way to add or change games and players:** `GAMES` and `GAME_PLAYERS` have no insert policy, and `GAMES` has no update or delete policy either (hosts could edit their game's row directly until W8-05), so the app can't write rows itself. It calls these database functions (RPCs) instead. Each one uses the signed-in user (`auth.uid()`), never a user id sent by the app. Migration: `supabase/migrations/*_game_rpcs.sql`; tests: `supabase/tests/game_rpcs.test.sql`.
 
 | Function | Takes | Returns | What it does |
 |---|---|---|---|
-| **`create_game`** | sport, location id, start time, duration (60/90/120), max players, skill level, notes | the new game's id | Posts the game and adds the host as `joined`, in one step. Rejects a start time in the past. Empty notes become null. |
+| **`create_game`** | sport, location id, start time, duration (60/90/120), max players, skill level, notes | the new game's id | Posts the game and adds the host as `joined`, in one step. Rejects a start time in the past or more than 14 days ahead, and a player count outside 2 to 30. Empty notes become null. |
 | **`join_game`** | game id | `joined` or `waitlisted` | Locks the game, counts `joined` players, then joins or waitlists you (see section 6). Joining twice returns your current place. Someone who left rejoins at the back of the line. Rejects cancelled and already-started games. A game between blocked users answers "Game not found", so nobody learns they were blocked. |
 | **`leave_game`** | game id | nothing | Marks you `left`. If you had a spot, the earliest waitlisted player gets it (`private.promote_from_waitlist`, shared with the block trigger). |
 | **`cancel_game`** | game id | nothing | Host only: sets the game to `cancelled`. Anyone else gets an error. |
@@ -449,10 +448,10 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
   [*] --> Open: host posts game
-  Open --> Confirmed: players reach min_players
+  Open --> Confirmed: joined reach half the spots
   Confirmed --> Full: players reach max_players
   Full --> Confirmed: someone leaves
-  Confirmed --> Open: drops below min_players
+  Confirmed --> Open: drops below half
   Open --> Cancelled: host cancels
   Confirmed --> Cancelled: host cancels
   Full --> Cancelled: host cancels
@@ -468,12 +467,12 @@ stateDiagram-v2
 | Status | For players |
 |---|---|
 | **Open** | Posted, but it still needs more players before it's on. |
-| **Confirmed** | Enough players (`min_players`) have joined, so it's happening. |
+| **Confirmed** | At least half the spots are filled (rounded up, at least 2), so it's happening. |
 | **Full** | Every spot is taken. New joiners go on the waitlist. |
 | **Cancelled** | It's off, either because the host cancelled or not enough people joined in time. Everyone who joined gets notified. |
 | **Completed** | The game time is over. Post-game steps like rating the host happen after this. |
 
-The database functions (`join_game`, `leave_game`, `cancel_game`) change the status, never the app directly. How a game moves to Completed, or gets cancelled at the cutoff, isn't decided yet.
+The database changes the status, never the app directly: `cancel_game` sets Cancelled, and the `sync_game_status` trigger moves a game between Open and Confirmed whenever its players change. Nothing sets Full yet (the waitlist works from the joined count). How a game moves to Completed, or gets cancelled at the cutoff, isn't decided yet.
 
 ---
 
