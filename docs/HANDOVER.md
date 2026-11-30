@@ -7,6 +7,8 @@ For the "why" and the "what", read these rather than this page:
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md): diagrams of the system, folders, screens, database and who owns what.
 - [`adr/`](./adr/): one short note per big decision (ADR = Architecture Decision Record).
 - [`google-sign-in-setup.md`](./google-sign-in-setup.md): the Google Cloud and Supabase dashboard setup for sign-in.
+- [`production-supabase.md`](./production-supabase.md): create, secure and hand over the paid production Supabase project.
+- [`legal/README.md`](./legal/README.md): the Terms and Privacy Policy drafts, review checklist and publishing steps.
 - [`../CLAUDE.md`](../CLAUDE.md): the project rules every change follows.
 
 Items marked **(confirm with Felipe)** were not written down anywhere in the repo when this guide was written; ask the team lead before relying on them.
@@ -45,8 +47,6 @@ Install these once:
    |---|---|
    | `EXPO_PUBLIC_SUPABASE_URL` | The hosted project URL, `https://<your-project-ref>.supabase.co` (Supabase dashboard → Project Settings → API). |
    | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key, starts with `sb_publishable_` (same page). |
-
-   `EXPO_PUBLIC_API_URL` in `.env.example` is left over from the old `server/` folder; nothing in the app reads it.
 
    `.env` is git-ignored. Never commit it.
 
@@ -114,7 +114,7 @@ Pushing needs the database password and a Supabase role that can manage the proj
 | Secret | Where it lives | OK in the app? |
 |---|---|---|
 | Supabase publishable key (`sb_publishable_…`) | `app/.env` as `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes. It's protected by RLS and ships inside the app. |
-| Supabase secret key (`sb_secret_…`, formerly "service role") | Supabase dashboard; Edge Function secrets if one is ever written | **Never.** It skips RLS. |
+| Supabase secret key (`sb_secret_…`, formerly "service role") | Supabase dashboard; the `send-push` Edge Function's secrets | **Never.** It skips RLS. |
 | Database password | Supabase dashboard; needed for `supabase link` / `db push` | Never. |
 | Google OAuth client secret | Supabase dashboard → Authentication → Providers → Google, only | Never. |
 | Apple Sign in key (when added) | Supabase dashboard; locally via `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` (see `supabase/config.toml`) | Never. |
@@ -124,7 +124,7 @@ Rules:
 - Anything named `EXPO_PUBLIC_*` is bundled into the app and readable by anyone. Only put public values there.
 - The repo is **public**. Never commit `.env` files or keys. `.gitignore` already ignores `.env` and `.env.*` except `.env.example`.
 - If a secret leaks, rotate it in the dashboard it came from right away.
-- There are no Edge Functions yet (`supabase/functions/` doesn't exist). Server code that needs a secret goes there, not in the app.
+- `supabase/functions/send-push/` sends the eligible game notifications through Expo Push. Its service key, webhook secret and optional Expo access token belong in Edge Function secrets, never in the app or repo. See [`push-notifications-setup.md`](./push-notifications-setup.md).
 
 ## How login is built to be swapped
 
@@ -148,23 +148,23 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 |---|---|---|
 | **Supabase** organization and project | Database, Auth, Realtime, API keys, auth settings | Transfer the organization, or add PantherSoft as Owner. Saving auth settings needs Owner or Administrator. Production needs a **paid plan**: the free tier pauses inactive projects. |
 | **Google Cloud** project `PantherPlay` | The OAuth consent screen and OAuth client used for Google sign-in | Owned by a shared team Google account (not personal, not `@fiu.edu`). Add PantherSoft as project Owner, or hand over the shared account. |
-| **Apple Developer** program | App Store Connect, TestFlight, Sign in with Apple (service id and key) | Needed to publish on iOS. Sign in with Apple is decided but not built. Who holds the membership is **(confirm with Felipe)**. |
+| **Apple Developer** program | App Store Connect, TestFlight, Sign in with Apple (service id and key) | Needed to publish on iOS. Sign in with Apple is built, but the Team capability and production credentials still need setup. See [`apple-sign-in-setup.md`](./apple-sign-in-setup.md). Who holds the membership is **(confirm with Felipe)**. |
 | **Expo / EAS** | Builds and over-the-air updates | The Expo stack uses EAS Build, but there is no `eas.json` yet and `app.json` still uses the starter name and slug `app`. Whether an Expo account exists is **(confirm with Felipe)**. |
 | **GitHub** repository | Code, issues, PRs, CI (GitHub Actions) | Transfer the repo or add PantherSoft as admin. CI needs no secrets today. |
 | **Figma** file | Screen designs and the component library | Component names in the code match the Figma library. Transfer or share edit access. |
 | **Google Play Console** | Android publishing | Only if Android ships. Production Android builds also need a Google Maps API key ([ADR 0004](./adr/0004-map-tab.md)). **(confirm with Felipe)** |
-| **Domain / hosting for the privacy policy and terms** | The pages linked from Sign in and Settings | Both are `https://example.com` placeholders today; the App Store and Google consent screen need real ones. **(confirm with Felipe)** |
+| **Domain / hosting for the privacy policy and terms** | The pages linked from Sign in and Settings | The drafts are in [`legal/`](./legal/), but the app still uses `https://example.com` placeholders. Have qualified reviewers approve the drafts, publish them at real stable URLs, then replace those placeholders. **(confirm with Felipe)** |
 
 ## Open items and known limits
 
-**Decided** (some aren't built yet, see below):
+**Decided:**
 
 - **Sign-in:** no `@fiu.edu` limit. Any Google account can sign in today; FIU login replaces Google later.
-- **Social:** Chats and Friends, as built in the Social tab. See [`social-page-scope.md`](./social-page-scope.md).
-- **My Games:** a section pinned on the Profile page, not a tab.
+- **Social:** Chats and Friends. The database and access rules exist; the Social app screens are still a later ticket. See [`social-page-scope.md`](./social-page-scope.md).
+- **My Games:** a section pinned on the Profile page, not a tab; it is built.
 - **Waitlist:** first come, first served. When a joined player leaves, the earliest waitlisted player gets the spot automatically (`leave_game` already does this). Someone who leaves and rejoins goes to the back. Waitlisted players see their position in line.
-- **Scheduling:** games can be posted up to 14 days ahead.
-- **Confirm threshold:** a game counts as `confirmed` (it's happening) once half its spots are filled, with a minimum of 2 players.
+- **Scheduling:** games can be posted up to 14 days ahead; the form enforces it.
+- **Confirm threshold:** a game should count as `confirmed` once half its spots are filled, with a minimum of 2 players. This automatic status change is not built yet.
 - **No reliability score.**
 - **Backend:** Supabase only, no custom server. `server/` (Express + Prisma) is unused and will be deleted.
 
@@ -175,23 +175,23 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 
 **Not built yet, or still on mock data:**
 
-- Profile and Notifications still return mock data (`app/src/api/profile.ts`, `app/src/api/notifications.ts`). Games, joining, leaving, creating and locations use Supabase.
-- Social is a skeleton on mock data: no real chat, no friend requests, no tables.
+- Notifications still return mock data (`app/src/api/notifications.ts`). Profile, onboarding, games, joining, leaving, creating and locations use Supabase.
+- The Social tab has no chat or friend-request app screens yet, although their Supabase tables, RLS rules and Realtime setup are ready.
 - Settings: Sign out is a placeholder (TODO #51), Edit profile and most rows do nothing.
-- Onboarding has only the Photo and Notifications screens; Campus and Sports & level aren't built, and the auth gate doesn't check `onboarding_completed_at` yet.
-- Realtime updates (live spot counts) aren't wired up yet.
-- Push notifications: the app asks for permission, but nothing sends pushes (no Edge Functions).
+- In-app account deletion is still a placeholder; it does not delete the account yet.
+- The Terms and Privacy Policy are drafts, not published pages; the app still opens a placeholder URL.
+- Push registration and the `send-push` Edge Function are built, but production needs its EAS project ID, Supabase webhook/secrets and a real-device check before push delivery works.
 - The sport list is a hard-coded copy in `app/src/api/sports.ts`.
 - `server/` (Express + Prisma) is still in the repo; the app doesn't use it and it's due to be deleted.
-- My Games on Profile, the waitlist position, the 14-day scheduling limit and the confirm threshold are decided but not built: nothing limits how far ahead a game is posted, and nothing sets a game to `confirmed` yet.
+- The automatic confirmed-at-half-full rule is not built yet.
 
 **App Store must-haves still missing:**
 
 - [ ] In-app account deletion: the Delete account screen exists but doesn't delete anything yet.
-- [ ] Report and block for users and games: Settings shows the rows, nothing behind them.
+- [x] Report and block for users and games: reports and blocks use Supabase, and blocked games are hidden.
 - [ ] Real privacy policy and terms URLs (now `example.com` placeholders in `sign-in.tsx` and `settings/index.tsx`).
-- [ ] The "I'm 18 or older" confirm step.
-- [ ] Sign in with Apple (Apple can require it when an app offers Google sign-in).
+- [x] The "I'm 18 or older" confirm step.
+- [x] Sign in with Apple (production setup is still required; Apple can require it when an app offers Google sign-in).
 - [x] Push permission asked only after an explain-first screen (`(onboarding)/enable-notifications.tsx`).
 - [ ] A paid Supabase plan for production.
 - [ ] The Google sign-in launch checklist in [`google-sign-in-setup.md`](./google-sign-in-setup.md#before-launch): publish the consent screen, remove the `exp://**` and `exps://**` redirect URLs, set a real Site URL.

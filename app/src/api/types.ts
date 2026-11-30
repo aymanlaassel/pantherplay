@@ -11,6 +11,9 @@ export type SportCode = 'basketball' | 'soccer' | 'volleyball' | 'tennis' | 'pic
 export type Sport = { code: SportCode; name: string };
 export type JoinResult = 'joined' | 'waitlisted';
 
+// A row of profile_sports: one sport the signed-in user plays, and their level in it.
+export type MySport = { sport: SportCode; level: SkillLevel };
+
 export type Profile = {
   id: string;
   fullName: string;
@@ -52,7 +55,9 @@ export type GameRecord = {
 export type Game = GameRecord & {
   spotsFilled: number; // players with status joined
   hostGamesCount: number; // games the host has posted, not counting cancelled ones
+  isHost: boolean; // the signed-in user hosts this game
   myStatus: 'joined' | 'waitlisted' | null; // the signed-in user's place in this game
+  waitlistPosition: number | null; // 1 for first in line, when myStatus is waitlisted
 };
 
 // The campus comes from the location, so it is not sent.
