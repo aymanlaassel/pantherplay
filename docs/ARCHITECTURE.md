@@ -262,6 +262,7 @@ erDiagram
   PROFILES ||--o{ NOTIFICATIONS : "receives"
   GAMES ||--o{ NOTIFICATIONS : "is about"
   PROFILES ||--o{ BLOCKS : "blocks"
+  PROFILES ||--o{ FRIENDSHIPS : "asks or is asked"
   PROFILES ||--o{ REPORTS : "files"
   PROFILES ||--o{ PUSH_TOKENS : "has devices"
 
@@ -316,6 +317,13 @@ erDiagram
     uuid game_id FK
     timestamptz read_at
   }
+  FRIENDSHIPS {
+    uuid requester_id PK "who asked, filled in by the database"
+    uuid addressee_id PK "who was asked"
+    friendship_status status "pending or accepted"
+    timestamptz created_at
+    timestamptz responded_at "when it was accepted"
+  }
   BLOCKS {
     uuid blocker_id PK "you, filled in by the database"
     uuid blocked_id PK
@@ -350,6 +358,7 @@ erDiagram
 | **SPORTS** | The list of sports the app offers. |
 | **PROFILE_SPORTS** | Which sports each student plays and at what level, from onboarding. Used to set Discover's defaults. |
 | **NOTIFICATIONS** | Each student's in-app notification list, and which ones they've read. |
+| **FRIENDSHIPS** | Friend requests and friends: one row per pair of people, `pending` until the person asked accepts. Only the two of them can see it, only the person asked can accept, and either can delete it (decline, cancel or remove a friend). One row per pair whichever way round, so a second request in the other direction is rejected. No requests to or from someone you blocked, and blocking someone deletes any request or friendship between you. |
 | **BLOCKS** | Who blocked whom. Games between the two are hidden both ways, and neither can join the other's games. You can see who you blocked, never who blocked you. |
 | **REPORTS** | Reports of players, games and messages for the team to review in the Supabase dashboard. The app can send reports but can't read any, not even your own. Required by the App Store. |
 | **PUSH_TOKENS** | Each phone's address for push notifications. One student can have several phones. |
