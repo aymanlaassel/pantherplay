@@ -25,6 +25,7 @@ jest.mock('@/lib/supabase', () => ({
       getSession: jest.fn(),
       onAuthStateChange: jest.fn(),
     },
+    from: jest.fn(),
   },
 }));
 
@@ -114,9 +115,16 @@ describe('Sign in with Apple', () => {
   const signInWithIdToken = supabase.auth.signInWithIdToken as jest.Mock;
   const updateUser = supabase.auth.updateUser as jest.Mock;
 
+  const from = supabase.from as jest.Mock;
+  const eq = jest.fn();
+  const update = jest.fn(() => ({ eq }));
+
   beforeEach(() => {
-    signInWithIdToken.mockResolvedValue({ error: null });
+    signInWithIdToken.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
     updateUser.mockResolvedValue({ error: null });
+    eq.mockReset().mockResolvedValue({ error: null });
+    update.mockClear();
+    from.mockReset().mockReturnValue({ update });
   });
 
   test('hands Apple\'s token to Supabase and saves the name Apple shares the first time', async () => {
@@ -125,12 +133,17 @@ describe('Sign in with Apple', () => {
     expect(appleSheet).toHaveBeenCalledWith({ requestedScopes: [0, 1] });
     expect(signInWithIdToken).toHaveBeenCalledWith({ provider: 'apple', token: 'apple-token' });
     expect(updateUser).toHaveBeenCalledWith({ data: { full_name: 'Ana Lopez' } });
+    // The profile was made by the sign-up trigger before the name arrived, so it gets the name too.
+    expect(from).toHaveBeenCalledWith('profiles');
+    expect(update).toHaveBeenCalledWith({ display_name: 'Ana Lopez' });
+    expect(eq).toHaveBeenCalledWith('id', 'user-1');
   });
 
   test('does not touch the name when Apple sends none (every sign-in after the first)', async () => {
     appleSheet.mockResolvedValue({ identityToken: 'apple-token', fullName: { givenName: null, familyName: null } });
     expect(await signInWithApple()).toEqual({ status: 'signed-in' });
     expect(updateUser).not.toHaveBeenCalled();
+    expect(from).not.toHaveBeenCalled();
   });
 
   test('closing Apple\'s sheet is a cancel, not an error', async () => {

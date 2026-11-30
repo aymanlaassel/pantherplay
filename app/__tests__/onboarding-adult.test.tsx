@@ -1,16 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
-import { confirmAdult } from '@/api/profile';
+import { confirmAdult, hasFinishedOnboarding } from '@/api/profile';
 import AdultScreen from '@/app/(onboarding)/adult';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => false) } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => false) } }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
-jest.mock('@/api/profile', () => ({ confirmAdult: jest.fn() }));
+jest.mock('@/api/profile', () => ({ confirmAdult: jest.fn(), hasFinishedOnboarding: jest.fn() }));
 
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(confirmAdult).mockResolvedValue();
+  jest.mocked(hasFinishedOnboarding).mockResolvedValue(false);
 });
 
 const continueIsDisabled = () => screen.getByRole('button', { name: 'Continue' }).props.accessibilityState.disabled;
@@ -42,6 +43,16 @@ test('confirming saves the time and moves on to Campus', async () => {
   await fireEvent.press(screen.getByText('Continue'));
   expect(confirmAdult).toHaveBeenCalledTimes(1);
   expect(router.push).toHaveBeenCalledWith('./campus');
+});
+
+test('someone who already finished onboarding goes straight back to the app after confirming', async () => {
+  jest.mocked(hasFinishedOnboarding).mockResolvedValue(true);
+  await render(<AdultScreen />);
+  await fireEvent.press(checkbox());
+  await fireEvent.press(screen.getByText('Continue'));
+  expect(confirmAdult).toHaveBeenCalledTimes(1);
+  expect(router.replace).toHaveBeenCalledWith('/');
+  expect(router.push).not.toHaveBeenCalled();
 });
 
 test('stays on the step and says so when saving fails', async () => {

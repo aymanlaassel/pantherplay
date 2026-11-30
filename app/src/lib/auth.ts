@@ -95,7 +95,7 @@ async function signInWithAppleSheet(): Promise<SignInResult> {
     return { status: 'error', message: 'Sign-in failed.' };
   }
 
-  const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken });
+  const { data, error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken });
   if (error) {
     return { status: 'error', message: error.message };
   }
@@ -105,6 +105,12 @@ async function signInWithAppleSheet(): Promise<SignInResult> {
   const fullName = credential.fullName ? AppleAuthentication.formatFullName(credential.fullName) : '';
   if (fullName) {
     await supabase.auth.updateUser({ data: { full_name: fullName } });
+    // The sign-up trigger already made the profile before the name arrived, so it used the
+    // (often random) Apple relay email. Put the real name on the profile too. Best effort.
+    const userId = data.user?.id;
+    if (userId) {
+      await supabase.from('profiles').update({ display_name: fullName }).eq('id', userId);
+    }
   }
 
   return { status: 'signed-in' };

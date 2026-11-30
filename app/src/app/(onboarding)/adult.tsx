@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { confirmAdult } from '@/api/profile';
+import { confirmAdult, hasFinishedOnboarding } from '@/api/profile';
 import { ButtonJoin } from '@/components/button-join';
 import { StepHeader } from '@/features/onboarding/step-header';
 import { colors, radius, space, typography } from '@/theme';
@@ -23,7 +23,9 @@ export default function AdultScreen() {
     setError(null);
     try {
       await confirmAdult();
-      router.push('./campus');
+      // Someone who finished onboarding before this step existed only needed this one answer.
+      if (await hasFinishedOnboarding()) router.replace('/');
+      else router.push('./campus');
     } catch {
       setError("Couldn't save that. Try again.");
     } finally {
