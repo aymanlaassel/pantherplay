@@ -74,3 +74,21 @@ alter table public.games drop constraint games_host_id_fkey;
 alter table public.games add constraint games_host_id_fkey
     foreign key (host_id) references public.profiles (id) on delete set null;
 comment on column public.games.host_id is 'Null when the host deleted their account.';
+
+-- BACKFILL: accounts that signed in before this trigger existed get a profile too.
+-- On a fresh local reset this adds nothing, because the seed runs after migrations.
+insert into public.profiles (id, display_name, avatar_url)
+select
+    u.id,
+    coalesce(
+        nullif(trim(u.raw_user_meta_data ->> 'full_name'), ''),
+        nullif(trim(u.raw_user_meta_data ->> 'name'), ''),
+        nullif(split_part(u.email, '@', 1), ''),
+        'Student'
+    ),
+    coalesce(
+        nullif(u.raw_user_meta_data ->> 'avatar_url', ''),
+        nullif(u.raw_user_meta_data ->> 'picture', '')
+    )
+from auth.users u
+on conflict (id) do nothing;
