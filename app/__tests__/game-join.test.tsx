@@ -34,7 +34,11 @@ describe('Join and Leave', () => {
   afterEach(() => jest.restoreAllMocks());
 
   test('shows the answer the database gave, not one the app worked out', async () => {
-    jest.spyOn(api, 'joinGame').mockResolvedValueOnce('waitlisted');
+    // The database records the waitlist row too, as join_game would.
+    jest.spyOn(api, 'joinGame').mockImplementationOnce(async () => {
+      mockGames().find((g) => g.id === '1')!.players.push(me('waitlisted'));
+      return 'waitlisted';
+    });
     await open('1'); // has room, so only the answer can make it say Waitlisted
     await fireEvent.press(screen.getByText('Join game'));
     expect(api.joinGame).toHaveBeenCalledWith('1');
@@ -102,12 +106,13 @@ describe('Join and Leave', () => {
     expect(screen.getByText('Join game')).toBeTruthy();
   });
 
-  test('a join that worked but could not be reloaded shows the load error, not a failed join', async () => {
+  test('a join that worked but could not be reloaded keeps the game, not a failed join', async () => {
     await open('1');
     // Every reload fails: the one after Join and the live one Realtime starts.
     jest.spyOn(api, 'getGame').mockRejectedValue(new Error('offline'));
     await fireEvent.press(screen.getByText('Join game'));
-    expect(screen.getByText("Couldn't load this game.")).toBeTruthy();
+    expect(screen.queryByText("Couldn't load this game.")).toBeNull();
+    expect(screen.getByText('Soccer')).toBeTruthy();
     expect(screen.queryByText("That didn't work. Try again.")).toBeNull();
   });
 
