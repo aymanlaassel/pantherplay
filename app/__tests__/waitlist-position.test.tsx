@@ -2,8 +2,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { myPlace } from '@/api/my-place';
+import { getGame } from '@/mock/games-api';
 import type { GameRecord, Player } from '@/api/types';
 import GameDetailScreen from '@/app/game/[id]';
+import { ActionBar } from '@/features/game-detail/action-bar';
 import { ordinal } from '@/lib/ordinal';
 import { mockGames, resetMockGames } from '@/mock/games';
 import { ME, person } from '@/mock/people';
@@ -73,5 +75,21 @@ describe('Game detail', () => {
   test('joined players see no position', async () => {
     await open('2');
     expect(screen.queryByText(/on the waitlist/)).toBeNull();
+  });
+});
+
+describe('Action bar', () => {
+  test('after being moved off the waitlist, an old "Waitlisted" answer no longer shows', async () => {
+    const game = { ...(await getGame('2'))!, myStatus: 'joined' as const, waitlistPosition: null };
+    await render(<ActionBar game={game} answer="waitlisted" busy={false} failed={false} onJoin={jest.fn()} onLeave={jest.fn()} />);
+    expect(screen.queryByText('Waitlisted')).toBeNull();
+    expect(screen.queryByText(/on the waitlist/)).toBeNull();
+    expect(screen.getByText('Leave game')).toBeTruthy();
+  });
+
+  test('the answer from tapping Join still shows while it matches the game', async () => {
+    const game = { ...(await getGame('2'))!, myStatus: 'joined' as const, waitlistPosition: null };
+    await render(<ActionBar game={game} answer="joined" busy={false} failed={false} onJoin={jest.fn()} onLeave={jest.fn()} />);
+    expect(screen.getByText('Joined')).toBeTruthy();
   });
 });

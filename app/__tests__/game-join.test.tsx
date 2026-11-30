@@ -34,7 +34,11 @@ describe('Join and Leave', () => {
   afterEach(() => jest.restoreAllMocks());
 
   test('shows the answer the database gave, not one the app worked out', async () => {
-    jest.spyOn(api, 'joinGame').mockResolvedValueOnce('waitlisted');
+    // The database records the waitlist row too, as join_game would.
+    jest.spyOn(api, 'joinGame').mockImplementationOnce(async () => {
+      mockGames().find((g) => g.id === '1')!.players.push(me('waitlisted'));
+      return 'waitlisted';
+    });
     await open('1'); // has room, so only the answer can make it say Waitlisted
     await fireEvent.press(screen.getByText('Join game'));
     expect(api.joinGame).toHaveBeenCalledWith('1');
