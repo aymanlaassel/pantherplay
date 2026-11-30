@@ -3,6 +3,7 @@ import { blockUser, getBlockedUsers, report, unblockUser } from '@/api/safety';
 import { supabase } from '@/lib/supabase';
 
 const from = supabase.from as jest.Mock;
+const rpc = supabase.rpc as jest.Mock;
 
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 // A stand-in for one supabase.from() query: every call returns the query, and awaiting it gives `result`.
@@ -19,15 +20,16 @@ const ok = (data: unknown = null): Result => ({ data, error: null });
 const failed = (message: string, code?: string): Result => ({ data: null, error: { message, code } });
 const profile = (id: string, name: string): ProfileRow => ({ id, display_name: name, avatar_url: null, campus: 'MMC' });
 
-beforeEach(() => from.mockReset());
+beforeEach(() => {
+  from.mockReset();
+  rpc.mockClear();
+});
 
 describe('getBlockedUsers', () => {
-  test('reads my blocks with each blocked profile, most recent first', async () => {
-    const query = queue(ok([{ blocked: profile('p2', 'Maya Thompson') }, { blocked: profile('p3', 'Sam Okafor') }]));
+  test('asks get_blocked_players, since blocked profiles are hidden from normal reads', async () => {
+    rpc.mockResolvedValueOnce(ok([profile('p2', 'Maya Thompson'), profile('p3', 'Sam Okafor')]));
     const players = await getBlockedUsers();
-    expect(from).toHaveBeenCalledWith('blocks');
-    expect(query.select.mock.calls[0][0]).toContain('profiles!blocked_id');
-    expect(query.order).toHaveBeenCalledWith('created_at', { ascending: false });
+    expect(rpc).toHaveBeenCalledWith('get_blocked_players');
     expect(players).toEqual([
       { id: 'p2', fullName: 'Maya Thompson', avatarUrl: null, campus: 'MMC' },
       { id: 'p3', fullName: 'Sam Okafor', avatarUrl: null, campus: 'MMC' },
@@ -35,7 +37,7 @@ describe('getBlockedUsers', () => {
   });
 
   test('a database error is thrown', async () => {
-    queue(failed('offline'));
+    rpc.mockResolvedValueOnce(failed('offline'));
     await expect(getBlockedUsers()).rejects.toThrow('offline');
   });
 });

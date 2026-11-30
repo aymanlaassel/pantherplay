@@ -41,7 +41,9 @@ async function countHostGames(hostIds: string[]): Promise<Map<string, number>> {
 // Rows from a GAME_COLUMNS select, as screens get them: counted, with my place in each.
 export async function toGames(rows: GameRow[]): Promise<Game[]> {
   const records = rows.map(toGameRecord);
-  const [me, hostGames] = await Promise.all([getUserId(), countHostGames(records.map((r) => r.host.id))]);
+  // A host with no id (deleted account) has no games to count.
+  const hostIds = records.map((r) => r.host.id).filter((id) => id !== '');
+  const [me, hostGames] = await Promise.all([getUserId(), countHostGames(hostIds)]);
   return records.map((record) => withCounts(record, me, hostGames));
 }
 

@@ -40,7 +40,8 @@ set local role authenticated;
 
 -- ANA ASKS BEN
 select pg_temp.sign_in(1);
-select lives_ok($$ insert into public.friendships (addressee_id) values ('eeeeeeee-0000-0000-0000-000000000002') $$,
+-- Requests go through send_friend_request (see the Nov 30 block and chat rules migration).
+select lives_ok($$ select public.send_friend_request('eeeeeeee-0000-0000-0000-000000000002') $$,
   'Ana can send Ben a friend request');
 select results_eq($$ select requester_id, status::text from public.friendships $$,
   $$ values ('eeeeeeee-0000-0000-0000-000000000001'::uuid, 'pending') $$,
@@ -54,9 +55,9 @@ select is((select count(*)::int from public.friendships), 0, 'Cam can''t see Ana
 
 -- WHAT A REQUEST CAN'T DO
 select pg_temp.sign_in(1);
-select throws_ok($$ insert into public.friendships (addressee_id) values ('eeeeeeee-0000-0000-0000-000000000002') $$,
-  '23505', null, 'Ana can''t ask Ben twice');
-select throws_ok($$ insert into public.friendships (addressee_id) values ('eeeeeeee-0000-0000-0000-000000000001') $$,
+select public.send_friend_request('eeeeeeee-0000-0000-0000-000000000002');
+select is(pg_temp.status_between(1, 2), 'pending', 'Asking Ben twice keeps the one request');
+select throws_ok($$ select public.send_friend_request('eeeeeeee-0000-0000-0000-000000000001') $$,
   '23514', null, 'Nobody can friend themselves');
 select throws_ok($$ insert into public.friendships (requester_id, addressee_id)
   values ('eeeeeeee-0000-0000-0000-000000000003', 'eeeeeeee-0000-0000-0000-000000000004') $$,
@@ -64,8 +65,10 @@ select throws_ok($$ insert into public.friendships (requester_id, addressee_id)
 select throws_ok($$ insert into public.friendships (addressee_id, status) values ('eeeeeeee-0000-0000-0000-000000000003', 'accepted') $$,
   '42501', null, 'A request can''t start out accepted');
 select pg_temp.sign_in(2);
-select throws_ok($$ insert into public.friendships (addressee_id) values ('eeeeeeee-0000-0000-0000-000000000001') $$,
-  '23505', null, 'Ben can''t send Ana a request back while hers exists');
+select public.send_friend_request('eeeeeeee-0000-0000-0000-000000000001');
+select results_eq($$ select requester_id from public.friendships $$,
+  $$ values ('eeeeeeee-0000-0000-0000-000000000001'::uuid) $$,
+  'Ben asking Ana back while hers exists keeps her request as it is');
 
 -- ONLY THE ADDRESSEE ACCEPTS
 select pg_temp.sign_in(1);
@@ -94,22 +97,24 @@ delete from public.friendships where addressee_id = 'eeeeeeee-0000-0000-0000-000
 select is(pg_temp.status_between(1, 2), null, 'Ana can remove Ben as a friend');
 
 select pg_temp.sign_in(3);
-insert into public.friendships (addressee_id) values ('eeeeeeee-0000-0000-0000-000000000004');
+select public.send_friend_request('eeeeeeee-0000-0000-0000-000000000004');
 select pg_temp.sign_in(4);
 delete from public.friendships where requester_id = 'eeeeeeee-0000-0000-0000-000000000003';
 select is(pg_temp.status_between(3, 4), null, 'Dee can decline Cam''s request');
 
 -- BLOCKED PEOPLE (W8-01): Dee blocks Cam
 insert into public.blocks (blocked_id) values ('eeeeeeee-0000-0000-0000-000000000003');
-select throws_ok($$ insert into public.friendships (addressee_id) values ('eeeeeeee-0000-0000-0000-000000000003') $$,
-  '42501', null, 'Dee can''t send a request to someone she blocked');
+-- No error either way (so Cam can't tell), but nothing is saved.
+select public.send_friend_request('eeeeeeee-0000-0000-0000-000000000003');
+select is(pg_temp.status_between(3, 4), null, 'Dee can''t send a request to someone she blocked');
 select pg_temp.sign_in(3);
-select throws_ok($$ insert into public.friendships (addressee_id) values ('eeeeeeee-0000-0000-0000-000000000004') $$,
-  '42501', null, 'Cam can''t send a request to someone who blocked him');
+select public.send_friend_request('eeeeeeee-0000-0000-0000-000000000004');
+select is(pg_temp.status_between(3, 4), null, 'Cam can''t send a request to someone who blocked him');
 
 -- Blocking ends what's already there: Ana and Ben become friends again, Ana has a pending request to Cam.
 select pg_temp.sign_in(1);
-insert into public.friendships (addressee_id) values ('eeeeeeee-0000-0000-0000-000000000002'), ('eeeeeeee-0000-0000-0000-000000000003');
+select public.send_friend_request('eeeeeeee-0000-0000-0000-000000000002');
+select public.send_friend_request('eeeeeeee-0000-0000-0000-000000000003');
 select pg_temp.sign_in(2);
 update public.friendships set status = 'accepted';
 insert into public.blocks (blocked_id) values ('eeeeeeee-0000-0000-0000-000000000001');
@@ -121,8 +126,8 @@ select is(pg_temp.status_between(1, 3), null, 'Blocking someone removes their pe
 -- UNBLOCKING: requests work again
 select pg_temp.sign_in(4);
 delete from public.blocks where blocked_id = 'eeeeeeee-0000-0000-0000-000000000003';
-select lives_ok($$ insert into public.friendships (addressee_id) values ('eeeeeeee-0000-0000-0000-000000000003') $$,
-  'After unblocking, Dee can send Cam a request');
+select public.send_friend_request('eeeeeeee-0000-0000-0000-000000000003');
+select is(pg_temp.status_between(3, 4), 'pending', 'After unblocking, Dee can send Cam a request');
 
 reset role;
 select is((select count(*)::int from public.friendships where requester_id::text like 'eeeeeeee-%'), 1,

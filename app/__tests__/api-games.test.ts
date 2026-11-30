@@ -39,14 +39,15 @@ const gameRow = (id: string, over: Partial<GameRow> = {}): GameRow => ({
   max_players: 3,
   notes: null,
   status: 'open',
+  host_id: 'host-1',
   host: profile('host-1', 'Alex Rivera'),
   sport: { code: 'soccer', name: 'Soccer' },
   location: LOCATION,
   players: [
-    { status: 'joined', joined_at: AT, profile: profile('host-1', 'Alex Rivera') },
-    { status: 'joined', joined_at: AT, profile: profile('me', 'Panther Student') },
-    { status: 'left', joined_at: AT, profile: profile('p3', 'Left Early') },
-    { status: 'waitlisted', joined_at: AT, profile: profile('p4', 'Wait Listed') },
+    { user_id: 'host-1', status: 'joined', joined_at: AT, profile: profile('host-1', 'Alex Rivera') },
+    { user_id: 'me', status: 'joined', joined_at: AT, profile: profile('me', 'Panther Student') },
+    { user_id: 'p3', status: 'left', joined_at: AT, profile: profile('p3', 'Left Early') },
+    { user_id: 'p4', status: 'waitlisted', joined_at: AT, profile: profile('p4', 'Wait Listed') },
   ],
   ...over,
 });
@@ -101,6 +102,23 @@ describe('getGames', () => {
       status: 'open',
     });
     expect(game.players[1]).toEqual({ profile: { id: 'me', fullName: 'Panther Student', avatarUrl: null, campus: 'MMC' }, status: 'joined', joinedAt: AT });
+  });
+
+  test('a profile the database hid (a block) shows as Hidden player, still counted in the spots', async () => {
+    const row = gameRow('g1');
+    row.players[0] = { ...row.players[0], user_id: 'p9', profile: null };
+    queue({ data: [row], error: null });
+    queue({ data: [], error: null });
+    const [game] = await getGames('MMC', NOW);
+    expect(game.players[0].profile).toEqual({ id: 'p9', fullName: 'Hidden player', avatarUrl: null, campus: null });
+    expect(game.spotsFilled).toBe(2);
+  });
+
+  test('a game whose host deleted their account still loads, and no games are counted for it', async () => {
+    queue({ data: [gameRow('g1', { host_id: null, host: null })], error: null });
+    const [game] = await getGames('MMC', NOW);
+    expect(game.host).toEqual({ id: '', fullName: 'Hidden player', avatarUrl: null, campus: null });
+    expect(game).toMatchObject({ hostGamesCount: 0, isHost: false });
   });
 
   test('counts spots from joined players only, and finds my place by my user id', async () => {
