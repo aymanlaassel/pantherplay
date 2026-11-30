@@ -176,7 +176,7 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 **Not built yet, or still on mock data:**
 
 - Notifications still return mock data (`app/src/api/notifications.ts`). Profile, onboarding, games, joining, leaving, creating and locations use Supabase.
-- The Social tab has no chat or friend-request app screens yet, although their Supabase tables, RLS rules and Realtime setup are ready.
+- The Social tab has no chat or friend-request app screens yet, although their Supabase tables, RLS rules and Realtime setup are ready. Settings does include the "Who can message me" control (friends only or everyone).
 - Settings: Sign out is a placeholder (TODO #51), Edit profile and most rows do nothing.
 - In-app account deletion is still a placeholder; it does not delete the account yet.
 - The Terms and Privacy Policy are drafts, not published pages; the app still opens a placeholder URL.
