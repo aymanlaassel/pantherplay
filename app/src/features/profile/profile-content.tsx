@@ -5,10 +5,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Game, Profile } from '@/api/types';
 import { BadgeStatus } from '@/components/badge-status';
-import { ButtonOutline } from '@/components/button-outline';
 import { Icon } from '@/components/icon';
 import { InitialsAvatar } from '@/components/initials-avatar';
-import { signOut } from '@/lib/auth';
 import { endsAt, formatDay, formatTimeRange } from '@/lib/format-time';
 import { initials } from '@/lib/initials';
 import { colors, radius, space, typography } from '@/theme';
@@ -79,9 +77,6 @@ export function ProfileContent({ profile, gamesPlayed, myGames }: ProfileContent
       ) : (
         <Text style={styles.noGames}>No games coming up. Join one from Discover.</Text>
       )}
-
-      {/* TEMPORARY: lets us test the auth gate until Settings has a real Sign out. Remove then. */}
-      <ButtonOutline label="Sign out" onPress={signOut} style={styles.signOut} />
     </ScrollView>
   );
 }
@@ -125,7 +120,6 @@ const styles = StyleSheet.create({
   statLabel: { ...typography.Label, color: colors.text.muted },
   gameList: { gap: space[12] },
   hosting: { ...typography.Label, color: colors.text.gold, alignSelf: 'flex-end' },
-  signOut: { marginTop: space[20] },
   container: {
     flex: 1,
     backgroundColor: colors.bg.screen,

@@ -6,7 +6,6 @@ import type { Game, Profile } from '@/api/types';
 import ProfileScreen from '@/app/(tabs)/profile';
 import { BADGE_STATUS_LABEL } from '@/components/badge-status';
 import { ProfileContent } from '@/features/profile/profile-content';
-import { signOut } from '@/lib/auth';
 import { endsAt, formatTimeRange } from '@/lib/format-time';
 import { mockGames, resetMockGames } from '@/mock/games';
 
@@ -19,7 +18,7 @@ jest.mock('@/api/games', () => require('@/mock/games-api'));
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
-jest.mock('@/lib/auth', () => ({ signOut: jest.fn() }));
+jest.mock('@/lib/auth', () => ({ getUserId: jest.fn().mockResolvedValue(null) }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
 const PROFILE: Profile = { id: 'u1', fullName: 'Maria Gonzalez', avatarUrl: null, campus: 'MMC' };
@@ -44,7 +43,6 @@ beforeEach(() => {
   jest.spyOn(profileApi, 'getMyGamesPlayed').mockResolvedValue(4);
   jest.spyOn(profileApi, 'getMyGames').mockResolvedValue([]);
   jest.mocked(router.push).mockClear();
-  jest.mocked(signOut).mockClear();
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -169,9 +167,8 @@ describe('ProfileContent', () => {
     expect(screen.queryByLabelText(/dark mode/i)).toBeNull();
   });
 
-  test('the temporary Sign out button signs out (the auth gate then shows Welcome)', async () => {
+  test('does not show a Sign out button', async () => {
     await render(<ProfileContent profile={PROFILE} gamesPlayed={0} myGames={[]} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
-    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 });
