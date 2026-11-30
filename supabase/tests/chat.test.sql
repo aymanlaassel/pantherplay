@@ -19,6 +19,9 @@ insert into public.profiles (id, display_name) values
   ('ffffffff-0000-0000-0000-000000000003', 'Cam'),
   ('ffffffff-0000-0000-0000-000000000004', 'Dee')
   on conflict (id) do update set display_name = excluded.display_name;  -- still works if sign-up creates profiles (W5-04)
+-- Ben takes messages from everyone, so Ana can start a direct chat with him without being friends
+-- (the default is friends only, see the Nov 30 block and chat rules migration).
+update public.profiles set dm_privacy = 'everyone' where id = 'ffffffff-0000-0000-0000-000000000002';
 
 -- Signs in as Ana (1), Ben (2), Cam (3) or Dee (4).
 create function pg_temp.sign_in(n int) returns void language sql as $$

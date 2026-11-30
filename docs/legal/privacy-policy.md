@@ -34,6 +34,7 @@ We never see or store your Google or Apple password.
 - **Sports you play and your skill level** in each (beginner, intermediate or advanced)
 - **When you confirmed you are 18 or older**
 - **When you finished onboarding**, so the app doesn't show the setup screens again
+- **Who can start a new direct chat with you:** friends only (the default) or everyone
 
 ### 3. Games
 
@@ -77,7 +78,8 @@ We do not collect your FIU student ID, phone number, contacts, payment details, 
 ## Who can see your data
 
 - **Other signed-in PantherPlay users** can see your display name, photo, campus, sports and levels, the games you host and join, and your messages in chats they are part of.
-- **People you block** can't see or join the games you host (and you can't see theirs), and messages between you are hidden both ways. They are never told that you blocked them.
+- **People you block** can't see or join the games you host (and you can't see theirs). If either of you was already in the other's upcoming game, that player is removed and the next person on the waitlist can take the spot. They are never told that you blocked them.
+- **Direct chats:** messages between a blocked pair are hidden from both people. In a game group chat, those messages remain visible to the other group members, but the blocked pair see the sender as an unnamed "Hidden player" without a name or photo.
 - **Reports are private.** The person you report is not told who reported them. Only the team running PantherPlay can read reports.
 - **The PantherPlay team** can access the database to run the app, fix problems and review reports.
 
@@ -114,6 +116,7 @@ When your account is deleted:
 ## Your choices
 
 - **Notifications:** turn them off anytime in your phone's settings.
+- **Direct-chat privacy:** choose whether only accepted friends or everyone can start a new direct chat with you in **Profile → Settings → Who can message me**. Existing direct chats remain available.
 - **Edit your profile:** change your campus, sports and levels in the app.
 - **Block or report:** see the Terms of Service.
 - **Get a copy or ask a question:** email `[contact email]`.

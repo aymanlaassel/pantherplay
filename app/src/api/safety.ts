@@ -2,7 +2,7 @@
 // signed-in user, and hides games between people who blocked each other (W8-01).
 import { supabase } from '@/lib/supabase';
 
-import { PROFILE_COLUMNS, toProfile, type ProfileRow } from './rows';
+import { toProfile, type ProfileRow } from './rows';
 import type { Profile } from './types';
 
 export type ReportTarget = 'user' | 'game' | 'message';
@@ -12,14 +12,12 @@ export const REPORT_DETAILS_MAX = 500;
 // Postgres's code for a row that already exists: you already blocked this player.
 const ALREADY_EXISTS = '23505';
 
-// The players the signed-in user has blocked, most recent first. RLS only returns your own blocks.
+// The players the signed-in user has blocked, most recent first. Blocked profiles are hidden from
+// normal reads (blocks are invisible), so the database's get_blocked_players returns only your own.
 export async function getBlockedUsers(): Promise<Profile[]> {
-  const { data, error } = await supabase
-    .from('blocks')
-    .select(`blocked:profiles!blocked_id (${PROFILE_COLUMNS})`)
-    .order('created_at', { ascending: false });
+  const { data, error } = await supabase.rpc('get_blocked_players');
   if (error) throw new Error(error.message);
-  return (data as unknown as { blocked: ProfileRow }[]).map((row) => toProfile(row.blocked));
+  return (data as ProfileRow[]).map(toProfile);
 }
 
 // Blocking hides each other's games, both ways. Blocking someone twice is fine.

@@ -110,10 +110,11 @@ describe('getMyGames', () => {
     max_players: 10,
     notes: null,
     status: 'open',
+    host_id: 'me',
     host: me,
     sport: { code: 'soccer', name: 'Soccer' },
     location: { id: 'loc', campus: 'MMC', name: 'Field', photo_url: null, latitude: 0, longitude: 0 },
-    players: [{ status: 'joined', joined_at: startsAt, profile: me }],
+    players: [{ user_id: 'me', status: 'joined', joined_at: startsAt, profile: me }],
   });
 
   test('asks for games I host or joined, not cancelled, soonest first, and drops ones that ended', async () => {
