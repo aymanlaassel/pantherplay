@@ -129,7 +129,7 @@ flowchart TB
 | `app/src/features/` | Pieces that belong to one screen only, too specific to be shared components. `create-game/` holds the Create game form: its sections, pickers, validation rules and form state. `home/` holds Discover's header, search bar, date chips, game card and filter modal. `game-detail/` holds the sections of the Game detail page. `profile/` holds the Profile tab's sections. |
 | `app/src/theme/` | Colors, fonts, text styles, spacing and radius in one place, mirroring the Figma variables. Components use names like `colors.text.primary` (Figma `text/primary`), never hex codes, so changing a color is one edit. Light mode only. |
 | `app/src/api/` | The only place screens get data from: small functions like `getGames(campus)`, `getLocations(campus)` or `joinGame(id)`, so screens never write database queries themselves. `types.ts` holds the contract types (`Game`, `Player`, `Location`, `Profile`), which mirror the database tables. `joinGame`, `leaveGame` and `createGame` call the database functions `join_game`, `leave_game` and `create_game` (W5-03), so the database decides Joined or Waitlisted and `createGame` returns the new game's id. `getGames`, `getGame` and `getLocations` read Supabase (W5-02): one request brings a game with its host, sport, location and players, and `rows.ts` turns the snake_case rows into the contract types. `spotsFilled` and `myStatus` are still counted from the players, using the signed-in user's id from `lib/auth.ts`. Profile and notifications still return mock data after a short fake delay. |
-| `app/src/mock/` | Mock data for tests, and for the profile and notifications functions that aren't on Supabase yet. Screens never import it. `games-api.ts`, `locations-api.ts` and `safety-api.ts` are stand-ins for `src/api/games.ts`, `src/api/locations.ts` and `src/api/safety.ts` over the mock data, so screen tests run without a database (`jest.mock('@/api/games', () => require('@/mock/games-api'))`). `games.ts` is the one mock games set, deliberately hostile (full, cancelled, starting in 5 minutes, very long names, 47 games on one day) so screens are tested against bad cases. |
+| `app/src/mock/` | Mock data for tests, and for the profile and notifications functions that aren't on Supabase yet. Screens never import it. `games-api.ts`, `locations-api.ts`, `safety-api.ts` and `privacy-api.ts` are stand-ins for `src/api/games.ts`, `src/api/locations.ts`, `src/api/safety.ts` and `src/api/privacy.ts` over the mock data, so screen tests run without a database (`jest.mock('@/api/games', () => require('@/mock/games-api'))`). `games.ts` is the one mock games set, deliberately hostile (full, cancelled, starting in 5 minutes, very long names, 47 games on one day) so screens are tested against bad cases. |
 | `app/src/lib/supabase.ts` | Creating the one Supabase connection the whole app shares. |
 | `app/src/lib/auth.ts` | Sign in, sign out, and "who is signed in?". The only file that knows Google is involved. |
 | `supabase/migrations/` | Every database change, as numbered SQL files applied in order. Like git history for the database: anyone can rebuild the same database from scratch. |
@@ -173,6 +173,7 @@ flowchart TD
   Settings -- "Delete account" --> DeleteAccount["Delete account<br/>type DELETE to enable placeholder action"]
   DeleteAccount -- "Cancel / placeholder Delete" --> Settings
   Settings -- "Blocked players" --> Blocked["Blocked players<br/>list and Unblock"]
+  Settings -- "Who can message me" --> DmSheet["Who can message me sheet<br/>Friends only or Everyone"]
   Settings -. "later ticket; row is inert" .-> NotifPrefs["Notification preferences<br/>(not implemented)"]
   Notifications -- "tap a notification" --> Detail
   Detail -- "tap the host or a player" --> Player["Player profile"]
@@ -200,8 +201,8 @@ flowchart TD
 | **Report sheet** | A bottom sheet (`src/features/safety/report-sheet.tsx`) to report a game, player or chat message with a reason and optional details, or block a player after confirming. Opened from More on Game detail and Player profile. Calls `report()` and `blockUser()` in `src/api/safety.ts`, which write to the `reports` and `blocks` tables. |
 | **Notifications** | Your list of updates (game cancelled, spot opened). Opened from the bell on Home. |
 | **Create game** | The full-screen form to host a game. Games can be up to 14 days ahead (the date picker stops there). Duration is 1, 1.5 or 2 hours, and the place is picked from the campus's fixed spots (`getLocations(campus)`). Posting it opens the new game's detail page. |
-| **Settings** | Opened from the gear on Profile. A mock profile, Account, Preferences, Privacy & Safety, Support, a placeholder Sign out, and Delete account. Blocked players shows how many players you blocked and opens their list. Terms & Privacy Policy opens a placeholder browser URL. Unfinished rows do nothing. |
-| **Blocked players** | The players you blocked, each with Unblock, and "You haven't blocked anyone" when there are none. Loads through `getBlockedUsers()` and `unblockUser(id)` in `src/api/safety.ts`, from the `blocks` table. Blocking itself happens from the Report sheet. |
+| **Settings** | Opened from the gear on Profile. A mock profile, Account, Preferences, Privacy & Safety, Support, a placeholder Sign out, and Delete account. Blocked players shows how many players you blocked and opens their list. Who can message me shows Friends only or Everyone and opens a sheet to change it (`getDmPrivacy` / `setDmPrivacy` in `src/api/privacy.ts`). Terms & Privacy Policy opens a placeholder browser URL. Unfinished rows do nothing. |
+| **Blocked players** | The players you blocked, each with Unblock, and "You haven't blocked anyone" when there are none. Loads through `getBlockedUsers()` (the `get_blocked_players` database function) and `unblockUser(id)` in `src/api/safety.ts`. Blocking itself happens from the Report sheet. |
 | **Delete account** | Warning and deleted-data list, exact DELETE confirmation, and Cancel. The enabled Delete action only goes back; no data is deleted. |
 | **Notification preferences** | Designed, but implementation is a later ticket. Settings does not navigate here yet. |
 
@@ -270,6 +271,7 @@ erDiagram
     text avatar_url
     campus home_campus "MMC or BBC"
     timestamptz onboarding_completed_at
+    dm_privacy dm_privacy "friends (default) or everyone: who can start a direct chat"
   }
   GAMES {
     uuid id PK
@@ -366,7 +368,7 @@ erDiagram
 
 | Table | In charge of |
 |---|---|
-| **PROFILES** | One row per student: name, photo, home campus. Its `id` is the same as their sign-in id, which links the login to the profile. |
+| **PROFILES** | One row per student: name, photo, home campus, and who can message them (`dm_privacy`: friends only by default, or everyone; only you can change yours). Its `id` is the same as their sign-in id, which links the login to the profile. Two people who blocked each other can't read each other's profile, so each looks "not found" to the other; in game rosters and chats their profile comes back empty and the app shows "Hidden player". |
 | **GAMES** | One row per posted game: who hosts, sport, place, start time, length, player limits and status. |
 | **GAME_PLAYERS** | Who is in which game: one row per person per game, with their status (joined, waitlisted, left). Counting the `joined` rows gives the spots filled. |
 | **LOCATIONS** | The fixed list of campus spots (Panther Field, Rec Center…), their photos and their coordinates. Games pick one instead of typing an address; the Map tab uses the coordinates to drop a pin per game (see [ADR 0004](./adr/0004-map-tab.md)). |
@@ -375,9 +377,9 @@ erDiagram
 | **NOTIFICATIONS** | Each student's in-app notification list, and which ones they've read. |
 | **CONVERSATIONS** | One row per chat: a direct chat between two people, or one game's group chat. A game's chat is created with the game. Only members can see it. |
 | **CONVERSATION_MEMBERS** | Who is in each chat, and when they last read it (messages after `last_read_at` are unread). A game's chat members are its `joined` players, kept in sync by the database: joining or being promoted from the waitlist adds you, leaving removes you. Members can only change their own read time. |
-| **MESSAGES** | Chat messages, 1 to 1000 characters. Only a chat's members can read and send them, as themselves; nobody can edit or delete them. Messages between people who blocked each other are hidden both ways. |
-| **FRIENDSHIPS** | Friend requests and friends: one row per pair of people, `pending` until the person asked accepts. Only the two of them can see it, only the person asked can accept, and either can delete it (decline, cancel or remove a friend). One row per pair whichever way round, so a second request in the other direction is rejected. No requests to or from someone you blocked, and blocking someone deletes any request or friendship between you. |
-| **BLOCKS** | Who blocked whom. Games between the two are hidden both ways, and neither can join the other's games. You can see who you blocked, never who blocked you. |
+| **MESSAGES** | Chat messages, 1 to 1000 characters. Only a chat's members can read and send them, as themselves; nobody can edit or delete them. In a direct chat, messages between people who blocked each other are hidden both ways. In a game's group chat they still show (everyone needs the plan), but without the sender's name or photo. |
+| **FRIENDSHIPS** | Friend requests and friends: one row per pair of people, `pending` until the person asked accepts. Only the two of them can see it, only the person asked can accept, and either can delete it (decline, cancel or remove a friend). One row per pair whichever way round, so a second request in the other direction changes nothing. Requests are sent only through `send_friend_request`, which quietly saves nothing between people who blocked each other (and looks exactly like a sent request, so nobody learns they were blocked). Blocking someone deletes any request or friendship between you. |
+| **BLOCKS** | Who blocked whom. Blocks are invisible to the person blocked. Games between the two are hidden both ways, neither can join the other's games, and blocking takes each of them out of the other's upcoming games (the spot goes to the waitlist, like a leave). Their profiles are hidden from each other. You can see who you blocked (through `get_blocked_players`), never who blocked you. |
 | **REPORTS** | Reports of players, games and messages for the team to review in the Supabase dashboard. The app can send reports but can't read any, not even your own. Required by the App Store. |
 | **PUSH_TOKENS** | Each phone's address for push notifications. One student can have several phones. |
 
@@ -387,11 +389,15 @@ erDiagram
 |---|---|---|---|
 | **`create_game`** | sport, location id, start time, duration (60/90/120), max players, skill level, notes | the new game's id | Posts the game and adds the host as `joined`, in one step. Rejects a start time in the past. Empty notes become null. |
 | **`join_game`** | game id | `joined` or `waitlisted` | Locks the game, counts `joined` players, then joins or waitlists you (see section 6). Joining twice returns your current place. Someone who left rejoins at the back of the line. Rejects cancelled and already-started games. A game between blocked users answers "Game not found", so nobody learns they were blocked. |
-| **`leave_game`** | game id | nothing | Marks you `left`. If you had a spot, the earliest waitlisted player gets it. |
+| **`leave_game`** | game id | nothing | Marks you `left`. If you had a spot, the earliest waitlisted player gets it (`private.promote_from_waitlist`, shared with the block trigger). |
 | **`cancel_game`** | game id | nothing | Host only: sets the game to `cancelled`. Anyone else gets an error. |
-| **`open_direct_conversation`** | player id | the chat's id | Returns your direct chat with that player, creating it the first time; both of you get the same one. Rejects yourself, and answers "Player not found" for someone blocked either way. Migration: `*_chat.sql`. |
+| **`open_direct_conversation`** | player id | the chat's id | Returns your direct chat with that player, creating it the first time; both of you get the same one. Rejects yourself, and answers "Player not found" for someone blocked either way, or when starting a new chat with someone who takes messages from friends only and isn't your friend. Chats you already have always open. Migration: `*_chat.sql`, changed in `*_block_and_chat_rules.sql`. |
+| **`send_friend_request`** | player id | nothing | Sends a pending request. Already asked, blocked either way, or no such player: saves nothing and answers the same, so nobody learns they were blocked. The only way to send a request. Migration: `*_block_and_chat_rules.sql`. |
+| **`get_blocked_players`** | nothing | the players you blocked | Name and photo of each player you blocked, most recent first, for Settings > Blocked players. Needed because blocked profiles are hidden from normal reads. |
 
 **How blocking hides games:** the games read policy (RLS: the rule that decides which rows each user gets back) skips games whose host you blocked or who blocked you. A policy runs as you, and you can't read blocks made against you, so it asks `private.is_blocked_with(host_id)`, a helper that runs with the owner's rights. It lives in the `private` schema, which the app's API doesn't expose, so nobody can call it to find out who blocked them. Realtime uses the same policy, so hidden games don't arrive live either. Migration: `supabase/migrations/*_blocks_reports.sql`; tests: `supabase/tests/blocks_reports.test.sql`.
+
+**Blocks are invisible (Nov 30, ADR 0009):** the profiles read policy also asks `private.is_blocked_with(id)`, so a blocked pair sees each other as "not found". A trigger on `BLOCKS` (`leave_games_on_block`) marks each person `left` in the other's upcoming games and promotes the waitlist; the game chat follows through the `GAME_PLAYERS` trigger. Friend requests go through `send_friend_request`, and the "who can message me" setting is checked in `open_direct_conversation`. One leak is left on purpose: a message row (and its Realtime event) still carries the sender's id, a random uuid without a name. Migration: `*_block_and_chat_rules.sql`; tests: `supabase/tests/block_and_chat_rules.test.sql`.
 
 ---
 

@@ -67,3 +67,6 @@ export type NewGame = {
   skillLevel: SkillLevel;
   notes: string;
 };
+
+// Who can start a direct chat with me (profiles.dm_privacy): accepted friends only, or everyone.
+export type DmPrivacy = 'friends' | 'everyone';

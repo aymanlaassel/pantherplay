@@ -9,15 +9,19 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/api/delay', () => ({ delay: () => Promise.resolve() }));
 jest.mock('@/api/safety', () => require('@/mock/safety-api'));
+jest.mock('@/api/privacy', () => require('@/mock/privacy-api'));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve()) }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  require('@/mock/privacy-api').resetMockDmPrivacy();
+});
 
 test('renders required sections, mock profile, and footer without excluded rows', async () => {
   await render(<SettingsScreen />);
   for (const title of ['Settings', 'Account', 'Preferences', 'Privacy & Safety', 'Support', 'User', 'Edit profile · Signed in with Google', 'PantherPlay 1.0 · Made at FIU']) expect(screen.getByText(title)).toBeTruthy();
   expect(screen.getByText('U')).toBeTruthy();
-  for (const excluded of ['Language', 'Appearance', 'Who can message me']) expect(screen.queryByText(excluded)).toBeNull();
+  for (const excluded of ['Language', 'Appearance']) expect(screen.queryByText(excluded)).toBeNull();
   expect(screen.queryByText(/chat/i)).toBeNull();
 });
 
@@ -47,4 +51,13 @@ test('Delete account pushes confirmation and Back returns', async () => {
   expect(router.push).toHaveBeenCalledWith('/settings/delete-account');
   await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(router.back).toHaveBeenCalledTimes(1);
+});
+
+test('Who can message me shows Friends only by default and can be changed to Everyone', async () => {
+  await render(<SettingsScreen />);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Who can message me, Friends only' }));
+  expect(screen.getByRole('button', { name: 'Friends only', selected: true })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Everyone' }));
+  expect(await screen.findByRole('button', { name: 'Who can message me, Everyone' })).toBeTruthy();
+  expect(await require('@/mock/privacy-api').getDmPrivacy()).toBe('everyone');
 });
