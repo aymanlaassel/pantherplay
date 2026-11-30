@@ -12,6 +12,8 @@ import { colors, typography } from '@/theme';
 
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() } }));
 jest.mock('@/api/delay', () => ({ delay: () => Promise.resolve() }));
+// Screen tests run on the mock notifications; the Supabase queries are tested in api-notifications.test.ts.
+jest.mock('@/api/notifications', () => require('@/mock/notifications-api'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
 // Opening the screen marks everything read, so each test starts from the unread seed.
