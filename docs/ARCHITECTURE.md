@@ -39,7 +39,7 @@ flowchart LR
     Auth["Auth<br/>who is signed in"]
     DB[("Postgres database<br/>games, players, profiles")]
     RT["Realtime<br/>live spot counts and chat"]
-    Fn["Edge Functions<br/>send push notifications"]
+    Fn["Edge Functions<br/>push notifications and account deletion"]
   end
 
   Google["Google sign-in<br/>(used for now)"]
@@ -55,6 +55,7 @@ flowchart LR
   DB -- "4. something important happened" --> Fn
   Fn --> Push
   Push -- "notification" --> App
+  App -- "delete account" --> Fn
 
   classDef later stroke-dasharray: 5 5,color:#5A6B7D
   class FIU later
@@ -70,8 +71,10 @@ flowchart LR
 | **FIU official login** | Replacing Google later. PantherSoft builds this; we don't. |
 | **Postgres database** | Storing everything that must survive closing the app: profiles, games, who joined. It also **enforces the rules**: Row Level Security (RLS) decides who may read or change each row, and functions like `join_game` stop overbooking. |
 | **Realtime** | Watching the database and pushing changes to every phone with that screen open, so spot counts update without a refresh. Discover and Map listen to `games` (`onGamesChange`) and an open Game detail listens to its `game_players` rows (`onGamePlayersChange`), both in `src/api/games.ts`; each screen stops listening when it closes. New chat messages are published too (`messages`), and Realtime applies the same read rules, so a phone only hears messages from chats it's in. |
-| **Edge Functions** | Small pieces of server code that Supabase runs for us. Here they decide who should get a notification and hand it to Expo Push. They hold the secret service key, which must never be in the app. |
+| **Edge Functions** | Supabase runs `send-push` to deliver Expo notifications. The app calls `delete-account` with the signed-in user's session. The function validates the token with Auth and calls a service-role-only SQL function that deletes the Auth user and empty hosted games in one transaction. Hosted games with other joined players keep their roster and lose their host. User-owned Storage objects block deletion. Service credentials stay in the Edge runtime. |
 | **Expo Push service** | Delivering the notification through Apple and Google so it shows on the lock screen, even when the app is closed. |
+
+For isolated testing, serve `delete-account` with `supabase functions serve delete-account --no-verify-jwt` against the local stack so the requests reach the function's own Auth check. Run `supabase test db` for the SQL tests. For the Edge integration test, set `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` from the local stack and run `deno test --allow-env --allow-net=127.0.0.1:54321` from `supabase/functions/delete-account`.
 
 ---
 

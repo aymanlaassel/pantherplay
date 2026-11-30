@@ -1,29 +1,63 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { deleteAccount } from '@/api/account';
 import { ButtonFilled } from '@/components/button-filled';
 import { Field } from '@/components/field';
 import { Icon } from '@/components/icon';
+import { getSession, signOut } from '@/lib/auth';
 import { colors, radius, space, typography } from '@/theme';
 
 const deletedData = [
   'Your profile, photo and sports are removed',
   'Your friends list is deleted',
-  'Games you host are canceled',
+  'Games you host are deleted if no other players have joined',
+  'Games with other joined players stay without a host',
   'You leave games you joined',
 ];
 
 export default function DeleteAccountScreen() {
   const insets = useSafeAreaInsets();
   const [confirmation, setConfirmation] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  const [error, setError] = useState('');
+  const inFlight = useRef(false);
   const confirmed = confirmation === 'DELETE';
+
+  async function submit() {
+    if ((!confirmed && !deleted) || inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    setError('');
+
+    let deletionSucceeded = deleted;
+    try {
+      if (!deletionSucceeded) {
+        await deleteAccount();
+        deletionSucceeded = true;
+        setDeleted(true);
+      }
+      // The root auth gate shows Welcome when Supabase clears the saved session.
+      await signOut({ scope: 'local' });
+      if (await getSession()) throw new Error('Session is still saved');
+    } catch {
+      setError(deletionSucceeded
+        ? 'Your account was deleted, but this device could not sign out. Please try signing out again.'
+        : 'Could not confirm account deletion. Please try again.');
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
+  }
+
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: insets.top + space[16], paddingBottom: insets.bottom + space[20] }]}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
+        <Pressable onPress={() => router.back()} disabled={submitting || deleted} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
           <Icon name="chevronLeft" color={colors.icon.active} size={24} />
         </Pressable>
         <Text style={styles.title}>Delete account</Text>
@@ -41,9 +75,9 @@ export default function DeleteAccountScreen() {
           <Field label="Type DELETE to confirm" value={confirmation} onChangeText={setConfirmation} placeholder="DELETE" />
         </View>
         <View style={styles.actions}>
-          {/* Skeleton only: no account data is changed. */}
-          <ButtonFilled label="Delete my account" disabled={!confirmed} onPress={() => { if (confirmed) router.back(); }} style={styles.deleteButton} />
-          <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Cancel" style={styles.cancel}>
+          {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+          <ButtonFilled label={deleted ? 'Sign out' : 'Delete my account'} disabled={submitting || (!confirmed && !deleted)} onPress={() => { void submit(); }} style={styles.deleteButton} />
+          <Pressable onPress={() => router.back()} disabled={submitting || deleted} accessibilityRole="button" accessibilityLabel="Cancel" style={styles.cancel}>
             <Text style={styles.cancelLabel}>Cancel</Text>
           </Pressable>
         </View>
@@ -65,6 +99,7 @@ const styles = StyleSheet.create({
   field: { marginTop: space[20] * 2 },
   actions: { marginTop: 'auto', paddingTop: space[20] * 2 },
   deleteButton: { backgroundColor: colors.text.error },
+  error: { ...typography['Body/Regular'], color: colors.text.error, marginBottom: space[12] },
   cancel: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: space[4] },
   cancelLabel: { ...typography['Body/Strong'], color: colors.text.primary },
 });
