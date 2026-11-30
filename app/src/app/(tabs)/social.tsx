@@ -1,27 +1,23 @@
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { getConversations, type Conversation } from '@/api/chat';
+import { ButtonOutline } from '@/components/button-outline';
+import { InitialsAvatar } from '@/components/initials-avatar';
+import { formatDay } from '@/lib/format-time';
+import { initials } from '@/lib/initials';
 import { colors, radius, space, typography } from '@/theme';
 
-type Conversation = {
-  id: string;
-  name: string;
-  initials: string;
-  message: string;
-  time: string;
-  group: boolean;
-  unread: boolean;
-};
-
 type Friend = { id: string; name: string; initials: string };
+type ChatResult = { attempt: number; data: Conversation[] | null };
 
-const conversations: Conversation[] = [
-  { id: '1', name: 'Igor', initials: 'IG', message: 'Are we still playing at 6?', time: '2m', group: false, unread: true },
-  { id: '2', name: 'Basketball at MMC', initials: 'BB', message: 'Felipe: I can bring a ball.', time: '12m', group: true, unread: true },
-  { id: '3', name: 'Ayman', initials: 'AY', message: 'See you at MMC!', time: '1h', group: false, unread: false },
-  { id: '4', name: 'Soccer at Panther Field', initials: 'SC', message: 'Bryant: We need one more player.', time: '3h', group: true, unread: false },
-  { id: '5', name: 'Asad', initials: 'AS', message: 'Thanks for the game!', time: 'Yesterday', group: false, unread: false },
-];
+function formatTimestamp(iso: string): string {
+  const day = formatDay(iso);
+  return day === 'Today'
+    ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : day;
+}
 
 const friends: Friend[] = [
   { id: '1', name: 'Igor', initials: 'IG' },
@@ -32,13 +28,30 @@ const friends: Friend[] = [
 ];
 
 export default function SocialScreen() {
+  const router = useRouter();
   const [tab, setTab] = useState<'Chats' | 'Friends'>('Chats');
   const [filter, setFilter] = useState<'All' | 'Groups' | 'Unread'>('All');
   const [search, setSearch] = useState('');
+  const [result, setResult] = useState<ChatResult | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useFocusEffect(useCallback(() => {
+    if (tab !== 'Chats') return;
+    let active = true;
+    setResult(null);
+    getConversations().then(
+      (data) => { if (active) setResult({ attempt, data }); },
+      () => { if (active) setResult({ attempt, data: null }); },
+    );
+    return () => { active = false; };
+  }, [attempt, tab]));
+
+  const loaded = result?.attempt === attempt;
+  const conversations = result?.data ?? [];
   const query = search.trim().toLowerCase();
   const visibleConversations = conversations.filter((conversation) =>
-    (filter === 'All' || (filter === 'Groups' ? conversation.group : conversation.unread)) &&
-    conversation.name.toLowerCase().includes(query),
+    (filter === 'All' || (filter === 'Groups' ? conversation.kind === 'game' : conversation.unread)) &&
+    conversation.title.toLowerCase().includes(query),
   );
   const visibleFriends = friends.filter((friend) => friend.name.toLowerCase().includes(query));
 
@@ -78,25 +91,46 @@ export default function SocialScreen() {
               </Pressable>
             ))}
           </View>
-          <FlatList
-            data={visibleConversations}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.list}
-            ListEmptyComponent={<Text style={styles.empty}>No conversations found.</Text>}
-            renderItem={({ item }) => (
-              <View style={styles.row}>
-                <View style={styles.avatar}><Text style={styles.name}>{item.initials}</Text></View>
-                <View style={styles.details}>
-                  <Text style={styles.name}>{item.name}</Text>
-                  <Text numberOfLines={1} style={styles.supporting}>{item.message}</Text>
-                </View>
-                <View style={styles.metadata}>
-                  <Text style={styles.supporting}>{item.time}</Text>
-                  {item.unread && <Text style={styles.unread}>Unread</Text>}
-                </View>
-              </View>
-            )}
-          />
+          {!loaded && <Text style={styles.empty}>Loading conversations…</Text>}
+          {loaded && !result.data && (
+            <View style={styles.state}>
+              <Text style={styles.empty}>Couldn&apos;t load conversations.</Text>
+              <ButtonOutline label="Try again" onPress={() => setAttempt((value) => value + 1)} />
+            </View>
+          )}
+          {loaded && result.data && (
+            <FlatList
+              data={visibleConversations}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={styles.list}
+              ListEmptyComponent={
+                <Text style={styles.empty}>
+                  {conversations.length === 0 ? 'No conversations yet.' : 'No conversations found.'}
+                </Text>
+              }
+              renderItem={({ item }) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={item.unread ? `${item.title}, unread` : item.title}
+                  onPress={() => router.push({ pathname: '/chat/[id]', params: { id: item.id } })}
+                  style={styles.row}>
+                  <InitialsAvatar initials={initials(item.title)} size={48} />
+                  <View style={styles.details}>
+                    <Text style={styles.name}>{item.title}</Text>
+                    <Text numberOfLines={1} style={styles.supporting}>
+                      {item.lastMessage?.body ?? 'No messages yet'}
+                    </Text>
+                  </View>
+                  {item.lastMessage && (
+                    <View style={styles.metadata}>
+                      <Text style={styles.supporting}>{formatTimestamp(item.lastMessage.createdAt)}</Text>
+                      {item.unread && <Text style={styles.unread}>Unread</Text>}
+                    </View>
+                  )}
+                </Pressable>
+              )}
+            />
+          )}
         </>
       ) : (
         <FlatList
@@ -143,5 +177,6 @@ const styles = StyleSheet.create({
   supporting: { ...typography['Body/Regular'], color: colors.text.muted },
   metadata: { alignItems: 'flex-end', gap: space[8] },
   unread: { ...typography.Label, color: colors.text.gold },
+  state: { alignItems: 'center' },
   empty: { ...typography['Body/Regular'], color: colors.text.muted, textAlign: 'center', padding: space[20] },
 });
