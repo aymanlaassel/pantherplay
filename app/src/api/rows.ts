@@ -2,6 +2,7 @@
 // The only place that knows the database's column names.
 import type { SkillLevel } from '@/components/badge-level';
 import type { Campus } from '@/components/campus-toggle';
+import type { AppNotification, NotificationType } from '@/components/notification-row';
 
 import type { Duration, GameRecord, GameStatus, Location, PlayerStatus, Profile, SportCode } from './types';
 
@@ -23,6 +24,19 @@ export type GameRow = {
   sport: { code: SportCode; name: string };
   location: LocationRow;
   players: { user_id: string; status: PlayerStatus; joined_at: string; profile: ProfileRow | null }[];
+};
+
+// A row of notifications (W8-04), with the person it's about. actor comes back null when there is
+// nobody (a confirmed game), they deleted their account, or the database hides them (a block).
+export type NotificationRow = {
+  id: string;
+  type: NotificationType;
+  game_id: string | null;
+  title: string;
+  body: string;
+  read_at: string | null;
+  created_at: string;
+  actor: { display_name: string } | null;
 };
 
 export const PROFILE_COLUMNS = 'id, display_name, avatar_url, campus';
@@ -71,5 +85,33 @@ export function toGameRecord(row: GameRow): GameRecord {
     notes: row.notes,
     status: row.status,
     players: row.players.map((p) => ({ profile: toProfileOrHidden(p.profile, p.user_id), status: p.status, joinedAt: p.joined_at })),
+  };
+}
+
+// `!actor_id` says which link to profiles to follow (notifications also links to it by user_id).
+export const NOTIFICATION_COLUMNS = `
+  id, type, game_id, title, body, read_at, created_at,
+  actor:profiles!actor_id (display_name)
+`;
+
+// How long ago, as the Notifications row shows it: "now", "12m", "3h", "2d".
+export function timeAgo(createdAt: string, now: Date): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(createdAt).getTime()) / 60_000));
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
+  return `${Math.floor(minutes / (24 * 60))}d`;
+}
+
+export function toNotification(row: NotificationRow, now: Date): AppNotification {
+  return {
+    id: row.id,
+    type: row.type,
+    title: row.title,
+    body: row.body,
+    time: timeAgo(row.created_at, now),
+    unread: row.read_at === null,
+    person: row.actor?.display_name,
+    gameId: row.game_id ?? undefined,
   };
 }

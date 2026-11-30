@@ -1,5 +1,5 @@
 // Mock rows shaped like the W8-04 notifications table (game_id -> gameId, read_at null -> unread).
-// Behind src/api/notifications.ts until W8-04 lands. Game ids point at src/mock/games.
+// Used by the screen tests through mock/notifications-api.ts. Game ids point at src/mock/games.
 import type { AppNotification } from '@/components/notification-row';
 
 export const MOCK_NOTIFICATIONS: AppNotification[] = [
