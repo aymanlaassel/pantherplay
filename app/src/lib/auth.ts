@@ -145,8 +145,8 @@ export async function signInWithApple(): Promise<SignInResult> {
 }
 
 // Forgets the saved session on this phone. The next launch shows Welcome.
-export async function signOut(): Promise<void> {
-  await supabase.auth.signOut();
+export async function signOut(options?: { scope: 'local' }): Promise<void> {
+  await supabase.auth.signOut(options);
 }
 
 // Who is signed in right now, read from the session saved on the phone. null means nobody.
