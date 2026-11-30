@@ -1,4 +1,4 @@
-// Blocks and reports, until their tables exist (W8-01, #81).
+// The mock blocks and reports behind src/mock/safety-api.ts, for screen tests.
 import type { ReportReason, ReportTarget } from '@/api/safety';
 import type { Profile } from '@/api/types';
 
