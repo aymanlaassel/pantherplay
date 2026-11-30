@@ -7,6 +7,11 @@ import type { Game } from '@/api/types';
 
 type Result = { key: string; game: Game | null; failed: boolean };
 
+// A failed reload keeps a game already on screen: a little out of date beats the error screen.
+// Only a first load or a Try again with nothing to show ends up as the error.
+const keepOrFail = (key: string) => (prev: Result): Result =>
+  prev.key === key && prev.game ? prev : { key, game: null, failed: true };
+
 export function useGame(id: string) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result>({ key: '', game: null, failed: false });
@@ -18,7 +23,7 @@ export function useGame(id: string) {
     const load = () =>
       getGame(id).then(
         (game) => current && setResult({ key, game, failed: false }),
-        () => current && setResult({ key, game: null, failed: true }),
+        () => current && setResult(keepOrFail(key)),
       );
     void load();
     const stop = onGamePlayersChange(id, load);
@@ -32,7 +37,7 @@ export function useGame(id: string) {
   const refresh = () =>
     getGame(id).then(
       (game) => setResult({ key, game, failed: false }),
-      () => setResult({ key, game: null, failed: true }),
+      () => setResult(keepOrFail(key)),
     );
 
   const loaded = result.key === key;
