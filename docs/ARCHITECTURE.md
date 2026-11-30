@@ -38,7 +38,7 @@ flowchart LR
   subgraph Supabase["☁️ Supabase (our backend)"]
     Auth["Auth<br/>who is signed in"]
     DB[("Postgres database<br/>games, players, profiles")]
-    RT["Realtime<br/>live spot counts"]
+    RT["Realtime<br/>live spot counts and chat"]
     Fn["Edge Functions<br/>send-push"]
   end
 
@@ -71,7 +71,7 @@ flowchart LR
 | **Google sign-in** | Proving the person owns their Google account. Used until FIU login is ready. Setup: [google-sign-in-setup.md](./google-sign-in-setup.md). Sign in with Apple sits next to it on iPhone (decided Nov 25); setup: [apple-sign-in-setup.md](./apple-sign-in-setup.md). |
 | **FIU official login** | Replacing Google later. PantherSoft builds this; we don't. |
 | **Postgres database** | Storing everything that must survive closing the app: profiles, games, who joined. It also **enforces the rules**: Row Level Security (RLS) decides who may read or change each row, and functions like `join_game` stop overbooking. |
-| **Realtime** | Watching the database and pushing changes to every phone with that screen open, so spot counts update without a refresh. Discover and Map listen to `games` (`onGamesChange`) and an open Game detail listens to its `game_players` rows (`onGamePlayersChange`), both in `src/api/games.ts`; each screen stops listening when it closes. |
+| **Realtime** | Watching the database and pushing changes to every phone with that screen open, so spot counts update without a refresh. Discover and Map listen to `games` (`onGamesChange`) and an open Game detail listens to its `game_players` rows (`onGamePlayersChange`), both in `src/api/games.ts`; each screen stops listening when it closes. New chat messages are published too (`messages`), and Realtime applies the same read rules, so a phone only hears messages from chats it's in. |
 | **Edge Functions** | Small pieces of server code that Supabase runs for us, in `supabase/functions/` (they run on Deno, not Node). `send-push` runs whenever a row is added to `notifications`: a database webhook calls it, it skips types that stay in-app only, looks up the user's `push_tokens`, sends through Expo Push and deletes tokens Expo reports as no longer registered. Only `game-cancelled`, `game-changed`, `waitlist-opened` and `game-confirmed` are pushed, the events that change whether, when or where you show up. Its secrets (the service key, the webhook secret, an optional Expo access token) live in the function's settings, never in the app or the repo. Setup: [push-notifications-setup.md](./push-notifications-setup.md). |
 | **Expo Push service** | Delivering the notification through Apple and Google so it shows on the lock screen, even when the app is closed. |
 
@@ -263,6 +263,11 @@ erDiagram
   GAMES ||--o{ NOTIFICATIONS : "is about"
   PROFILES ||--o{ BLOCKS : "blocks"
   PROFILES ||--o{ FRIENDSHIPS : "asks or is asked"
+  GAMES |o--o| CONVERSATIONS : "has a group chat"
+  CONVERSATIONS ||--o{ CONVERSATION_MEMBERS : "has"
+  PROFILES ||--o{ CONVERSATION_MEMBERS : "is in"
+  CONVERSATIONS ||--o{ MESSAGES : "holds"
+  PROFILES ||--o{ MESSAGES : "sends"
   PROFILES ||--o{ REPORTS : "files"
   PROFILES ||--o{ PUSH_TOKENS : "has devices"
 
@@ -317,6 +322,24 @@ erDiagram
     uuid game_id FK
     timestamptz read_at
   }
+  CONVERSATIONS {
+    uuid id PK
+    conversation_kind kind "direct or game"
+    uuid game_id FK "only for a game's group chat"
+    timestamptz created_at
+  }
+  CONVERSATION_MEMBERS {
+    uuid conversation_id PK
+    uuid user_id PK
+    timestamptz last_read_at "messages after this are unread"
+  }
+  MESSAGES {
+    uuid id PK
+    uuid conversation_id FK
+    uuid sender_id FK "you, filled in by the database"
+    text body "1 to 1000 characters"
+    timestamptz created_at
+  }
   FRIENDSHIPS {
     uuid requester_id PK "who asked, filled in by the database"
     uuid addressee_id PK "who was asked"
@@ -358,6 +381,9 @@ erDiagram
 | **SPORTS** | The list of sports the app offers. |
 | **PROFILE_SPORTS** | Which sports each student plays and at what level, from onboarding. Used to set Discover's defaults. |
 | **NOTIFICATIONS** | Each student's in-app notification list, and which ones they've read. |
+| **CONVERSATIONS** | One row per chat: a direct chat between two people, or one game's group chat. A game's chat is created with the game. Only members can see it. |
+| **CONVERSATION_MEMBERS** | Who is in each chat, and when they last read it (messages after `last_read_at` are unread). A game's chat members are its `joined` players, kept in sync by the database: joining or being promoted from the waitlist adds you, leaving removes you. Members can only change their own read time. |
+| **MESSAGES** | Chat messages, 1 to 1000 characters. Only a chat's members can read and send them, as themselves; nobody can edit or delete them. Messages between people who blocked each other are hidden both ways. |
 | **FRIENDSHIPS** | Friend requests and friends: one row per pair of people, `pending` until the person asked accepts. Only the two of them can see it, only the person asked can accept, and either can delete it (decline, cancel or remove a friend). One row per pair whichever way round, so a second request in the other direction is rejected. No requests to or from someone you blocked, and blocking someone deletes any request or friendship between you. |
 | **BLOCKS** | Who blocked whom. Games between the two are hidden both ways, and neither can join the other's games. You can see who you blocked, never who blocked you. |
 | **REPORTS** | Reports of players, games and messages for the team to review in the Supabase dashboard. The app can send reports but can't read any, not even your own. Required by the App Store. |
@@ -371,6 +397,9 @@ erDiagram
 | **`join_game`** | game id | `joined` or `waitlisted` | Locks the game, counts `joined` players, then joins or waitlists you (see section 6). Joining twice returns your current place. Someone who left rejoins at the back of the line. Rejects cancelled and already-started games. A game between blocked users answers "Game not found", so nobody learns they were blocked. |
 | **`leave_game`** | game id | nothing | Marks you `left`. If you had a spot, the earliest waitlisted player gets it. |
 | **`cancel_game`** | game id | nothing | Host only: sets the game to `cancelled`. Anyone else gets an error. |
+| **`open_direct_conversation`** | player id | the chat's id | Returns your direct chat with that player, creating it the first time; both of you get the same one. Rejects yourself, and answers "Player not found" for someone blocked either way. Migration: `*_chat.sql`. |
+
+**How blocking hides games:** the games read policy (RLS: the rule that decides which rows each user gets back) skips games whose host you blocked or who blocked you. A policy runs as you, and you can't read blocks made against you, so it asks `private.is_blocked_with(host_id)`, a helper that runs with the owner's rights. It lives in the `private` schema, which the app's API doesn't expose, so nobody can call it to find out who blocked them. Realtime uses the same policy, so hidden games don't arrive live either. Migration: `supabase/migrations/*_blocks_reports.sql`; tests: `supabase/tests/blocks_reports.test.sql`.
 
 **How blocking hides games:** the games read policy (RLS: the rule that decides which rows each user gets back) skips games whose host you blocked or who blocked you. A policy runs as you, and you can't read blocks made against you, so it asks `private.is_blocked_with(host_id)`, a helper that runs with the owner's rights. It lives in the `private` schema, which the app's API doesn't expose, so nobody can call it to find out who blocked them. Realtime uses the same policy, so hidden games don't arrive live either. Migration: `supabase/migrations/*_blocks_reports.sql`; tests: `supabase/tests/blocks_reports.test.sql`.
 
