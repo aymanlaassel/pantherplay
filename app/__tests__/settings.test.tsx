@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import SettingsScreen from '@/app/settings';
+import { signOut } from '@/lib/auth';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
@@ -10,6 +11,7 @@ jest.mock('expo-router', () => ({
 jest.mock('@/api/delay', () => ({ delay: () => Promise.resolve() }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve()) }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('@/lib/auth', () => ({ signOut: jest.fn().mockResolvedValue(undefined) }));
 beforeEach(() => jest.clearAllMocks());
 
 test('renders required sections, mock profile, and footer without excluded rows', async () => {
@@ -20,12 +22,18 @@ test('renders required sections, mock profile, and footer without excluded rows'
   expect(screen.queryByText(/chat/i)).toBeNull();
 });
 
-test('unfinished rows and sign out are labelled and inert', async () => {
+test('unfinished rows are labelled and inert', async () => {
   await render(<SettingsScreen />);
-  for (const label of ['User, Edit profile, Signed in with Google', 'Sports & levels, 2 sports', 'Home campus, MMC', 'Notifications, On', 'Help & feedback', 'Report a problem', 'Sign out']) await fireEvent.press(screen.getByRole('button', { name: label }));
+  for (const label of ['User, Edit profile, Signed in with Google', 'Sports & levels, 2 sports', 'Home campus, MMC', 'Notifications, On', 'Help & feedback', 'Report a problem']) await fireEvent.press(screen.getByRole('button', { name: label }));
   expect(router.push).not.toHaveBeenCalled();
   expect(router.back).not.toHaveBeenCalled();
   expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+});
+
+test('Sign out calls the existing auth function', async () => {
+  await render(<SettingsScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+  expect(signOut).toHaveBeenCalledTimes(1);
 });
 
 test('Blocked players shows how many players I blocked and opens the list', async () => {

@@ -8,6 +8,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { ButtonOutline } from '@/components/button-outline';
 import { Icon, type IconName } from '@/components/icon';
 import { useBlockedPlayers } from '@/features/settings/use-blocked-players';
+import { signOut } from '@/lib/auth';
 import { colors, radius, space, typography } from '@/theme';
 
 // Screen-local artwork; no additions to the shared icon library.
@@ -83,8 +84,7 @@ export default function SettingsScreen() {
         </View>
       ))}
       <View style={styles.actions}>
-        {/* TODO (#51): call signOut() from lib/auth when authentication lands. */}
-        <ButtonOutline label="Sign out" />
+        <ButtonOutline label="Sign out" onPress={signOut} />
         <Pressable onPress={() => router.push('/settings/delete-account')} accessibilityRole="button" accessibilityLabel="Delete account" style={styles.link}>
           <Text style={styles.danger}>Delete account</Text>
         </Pressable>

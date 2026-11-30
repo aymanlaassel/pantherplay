@@ -48,7 +48,7 @@ export default function RootLayout() {
     <>
       <AnimatedSplashOverlay />
       <Stack>
-        <Stack.Protected guard={signedIn}>
+        <Stack.Protected guard={signedIn} redirectTo="/welcome">
           <Stack.Screen name="(tabs)" options={{headerShown: false}} />
           <Stack.Screen name="(onboarding)" options={{headerShown: false}} />
           <Stack.Screen name="game/[id]" options={{headerShown: false}} />
