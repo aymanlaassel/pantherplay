@@ -36,9 +36,10 @@ export function ActionBar({ game, answer, busy, failed, onJoin, onLeave }: Actio
   const cancelled = state === 'cancelled';
   const inGame = game.myStatus !== null;
   const label = ACTION_LABEL[cancelled ? 'cancelled' : inGame ? 'joined' : state];
-  // The answer from tapping Join. After a reload, Waitlisted still shows: unlike Joined, it has no badge.
+  // After a reload, Waitlisted still shows: unlike Joined, it has no badge.
   const saved = game.myStatus === 'waitlisted' ? 'waitlisted' : null;
-  const place = cancelled ? null : (answer ?? saved);
+  // The answer from tapping Join, only while it matches the database: a live update can move me off the waitlist.
+  const place = cancelled ? null : answer === game.myStatus ? answer : saved;
   const position = place === 'waitlisted' ? game.waitlistPosition : null;
 
   return (

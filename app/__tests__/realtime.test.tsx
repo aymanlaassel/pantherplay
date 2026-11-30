@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useLocalSearchParams } from 'expo-router';
 
 import * as api from '@/api/games';
@@ -70,4 +70,40 @@ test('leaving the screen stops listening', async () => {
   await act(async () => notifyMockChange());
   expect(getGame).not.toHaveBeenCalled();
   getGame.mockRestore();
+});
+
+describe('a failed reload on an open Game detail', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  test('a failed live reload keeps the game on screen', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: '1' });
+    await render(<GameDetailScreen />);
+    expect(screen.getByText('7 of 10 spots filled')).toBeTruthy();
+    jest.spyOn(api, 'getGame').mockRejectedValueOnce(new Error('offline'));
+    await act(async () => notifyMockChange());
+    expect(screen.queryByText("Couldn't load this game.")).toBeNull();
+    expect(screen.getByText('7 of 10 spots filled')).toBeTruthy();
+    expect(screen.getByText('Join game')).toBeTruthy();
+  });
+
+  test('the next live reload after a failed one shows the new data', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: '1' });
+    await render(<GameDetailScreen />);
+    jest.spyOn(api, 'getGame').mockRejectedValueOnce(new Error('offline'));
+    await act(async () => notifyMockChange());
+    mockGames().find((g) => g.id === '1')!.players.push({ profile: person(50), status: 'joined', joinedAt: new Date().toISOString() });
+    await act(async () => notifyMockChange());
+    expect(await screen.findByText('8 of 10 spots filled')).toBeTruthy();
+  });
+
+  test('a failed first load still shows the error, and a failed Try again keeps it', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: '1' });
+    jest.spyOn(api, 'getGame').mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+    await render(<GameDetailScreen />);
+    expect(await screen.findByText("Couldn't load this game.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText("Couldn't load this game.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('7 of 10 spots filled')).toBeTruthy();
+  });
 });
