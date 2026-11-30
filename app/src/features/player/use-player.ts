@@ -9,8 +9,11 @@ type Loaded = { profile: Profile; gamesPlayed: number; isMe: boolean } | null;
 type Result = { key: string; data: Loaded; failed: boolean };
 
 async function load(id: string): Promise<Loaded> {
-  const [profile, gamesPlayed, me] = await Promise.all([getPlayer(id), getGamesPlayed(id), getUserId()]);
-  return profile ? { profile, gamesPlayed, isMe: profile.id === me } : null;
+  const [profile, me] = await Promise.all([getPlayer(id), getUserId()]);
+  if (!profile) return null;
+  // Count games only for a real player: a broken id would make getGamesPlayed fail the whole screen.
+  const gamesPlayed = await getGamesPlayed(profile.id);
+  return { profile, gamesPlayed, isMe: profile.id === me };
 }
 
 export function usePlayer(id: string) {

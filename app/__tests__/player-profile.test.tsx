@@ -61,6 +61,15 @@ test('a missing or deleted player shows "This player isn\'t available"', async (
   expect(await screen.findByText("This player isn't available")).toBeTruthy();
 });
 
+test('a broken player id shows "This player isn\'t available", even though games played can\'t be counted', async () => {
+  // A broken id means no such player to getPlayer; getGamesPlayed would fail on it (22P02).
+  jest.mocked(getPlayer).mockResolvedValue(null);
+  jest.mocked(getGamesPlayed).mockRejectedValue(new Error('invalid input syntax for type uuid: "abc"'));
+  await openPlayer('abc');
+  expect(await screen.findByText("This player isn't available")).toBeTruthy();
+  expect(screen.queryByText("Couldn't load this player.")).toBeNull();
+});
+
 test('a failed load shows an error, and Try again loads the player', async () => {
   jest.mocked(getPlayer).mockRejectedValueOnce(new Error('offline'));
   await openPlayer('p2');

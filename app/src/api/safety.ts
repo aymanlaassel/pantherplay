@@ -1,36 +1,41 @@
-// Mock until W8-01 (#81) adds the blocks and reports tables; the signatures follow its contract.
-// Whoever merges second swaps these bodies for Supabase calls.
-import { mockBlocked, mockProfile, mockReports } from '@/mock/blocks';
+// Block and report, from Supabase. The database fills in who is blocking or reporting from the
+// signed-in user, and hides games between people who blocked each other (W8-01).
+import { supabase } from '@/lib/supabase';
 
-import { delay } from './delay';
+import { toProfile, type ProfileRow } from './rows';
 import type { Profile } from './types';
 
 export type ReportTarget = 'user' | 'game' | 'message';
 export type ReportReason = 'spam' | 'harassment' | 'unsafe' | 'inappropriate' | 'other';
 export const REPORT_DETAILS_MAX = 500;
 
-// The players the signed-in user has blocked.
+// Postgres's code for a row that already exists: you already blocked this player.
+const ALREADY_EXISTS = '23505';
+
+// The players the signed-in user has blocked, most recent first. Blocked profiles are hidden from
+// normal reads (blocks are invisible), so the database's get_blocked_players returns only your own.
 export async function getBlockedUsers(): Promise<Profile[]> {
-  await delay();
-  return [...mockBlocked()];
+  const { data, error } = await supabase.rpc('get_blocked_players');
+  if (error) throw new Error(error.message);
+  return (data as ProfileRow[]).map(toProfile);
 }
 
-// Blocking hides each other's games (the database does that once W8-01 lands).
+// Blocking hides each other's games, both ways. Blocking someone twice is fine.
 export async function blockUser(userId: string): Promise<void> {
-  await delay();
-  if (!mockBlocked().some((p) => p.id === userId)) mockBlocked().push(mockProfile(userId));
+  const { error } = await supabase.from('blocks').insert({ blocked_id: userId });
+  if (error && error.code !== ALREADY_EXISTS) throw new Error(error.message);
 }
 
 export async function unblockUser(userId: string): Promise<void> {
-  await delay();
-  const blocked = mockBlocked();
-  const index = blocked.findIndex((p) => p.id === userId);
-  if (index !== -1) blocked.splice(index, 1);
+  const { error } = await supabase.from('blocks').delete().eq('blocked_id', userId);
+  if (error) throw new Error(error.message);
 }
 
 // Sends a report for the team to review in the Supabase dashboard. Nobody can read reports in the app.
 export async function report(targetType: ReportTarget, targetId: string, reason: ReportReason, details?: string): Promise<void> {
-  await delay();
   if (details && details.length > REPORT_DETAILS_MAX) throw new Error(`Details are limited to ${REPORT_DETAILS_MAX} characters`);
-  mockReports().push({ targetType, targetId, reason, details: details?.trim() || null });
+  const { error } = await supabase
+    .from('reports')
+    .insert({ target_type: targetType, target_id: targetId, reason, details: details?.trim() || null });
+  if (error) throw new Error(error.message);
 }
