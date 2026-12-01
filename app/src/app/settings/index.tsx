@@ -18,7 +18,6 @@ import { colors, radius, space, typography } from '@/theme';
 
 // Screen-local artwork; no additions to the shared icon library.
 const rowPaths: Record<string, string> = {
-  'Username': 'M6 8h12M6 16h12M10 4L8 20M16 4l-2 16',
   'Sports & levels': 'm12 7 5 4-2 6H9l-2-6 5-4ZM12 3v4M3.5 9l3.5 2M6.5 19l2.5-2M17.5 19 15 17M20.5 9 17 11',
   'Blocked players': 'M6 6l12 12',
   'Who can message me': 'M4 5h16v11H9l-5 4V5Z',
@@ -33,14 +32,13 @@ const DM_CHOICES: DmPrivacy[] = ['friends', 'everyone'];
 
 // The blocked count and the message setting show once they have loaded.
 const sectionsWith = (blockedCount: string | undefined, dmPrivacy: string | undefined): { title: string; rows: Row[] }[] => [
-  { title: 'Account', rows: [{ label: 'Username' }, { label: 'Sports & levels', value: '2 sports' }, { label: 'Home campus', value: 'MMC', icon: 'pin' }] },
+  { title: 'Account', rows: [{ label: 'Sports & levels', value: '2 sports' }, { label: 'Home campus', value: 'MMC', icon: 'pin' }] },
   { title: 'Preferences', rows: [{ label: 'Notifications', value: 'On', icon: 'bell' }] },
   { title: 'Privacy & Safety', rows: [{ label: 'Who can message me', value: dmPrivacy }, { label: 'Blocked players', value: blockedCount }] },
   { title: 'Support', rows: [{ label: 'Help & feedback' }, { label: 'Report a problem' }, { label: 'Terms & Privacy Policy' }] },
 ];
 
 const rowActions: Record<string, () => void> = {
-  'Username': () => router.push('/settings/username'),
   'Blocked players': () => router.push('/settings/blocked'),
   'Terms & Privacy Policy': () => { void WebBrowser.openBrowserAsync('https://example.com'); },
 };

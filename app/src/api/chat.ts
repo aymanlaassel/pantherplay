@@ -217,10 +217,3 @@ export function subscribeToMessages(
     .subscribe((status) => onConnectionChange(status === 'SUBSCRIBED'));
   return () => { void supabase.removeChannel(channel); };
 }
-
-// The database checks blocks and DM privacy and serializes creation for the pair.
-export async function openDirectConversation(playerId: string): Promise<string> {
-  const { data, error } = await supabase.rpc('open_direct_conversation', { p_user_id: playerId });
-  if (error || typeof data !== 'string') throw new Error('Couldn’t open this chat.');
-  return data;
-}

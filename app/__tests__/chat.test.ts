@@ -1,9 +1,9 @@
-import { getConversations, getMessages, markRead, openDirectConversation, sendMessage, subscribeToMessages } from '@/api/chat';
+import { getConversations, getMessages, markRead, sendMessage, subscribeToMessages } from '@/api/chat';
 import { getUserId } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
-  supabase: { rpc: jest.fn(), from: jest.fn(), channel: jest.fn(), removeChannel: jest.fn() },
+  supabase: { from: jest.fn(), channel: jest.fn(), removeChannel: jest.fn() },
 }));
 jest.mock('@/lib/auth', () => ({ getUserId: jest.fn() }));
 
@@ -152,12 +152,4 @@ test('listens for inserts scoped to the conversation and removes the channel', (
   expect(connection.mock.calls).toEqual([[true], [false]]);
   stop();
   expect(supabase.removeChannel).toHaveBeenCalledWith(channel);
-});
-
-test('opens a direct chat using the authorized RPC and hides internal failure details', async () => {
-  jest.mocked(supabase.rpc).mockResolvedValueOnce({ data: 'chat-id', error: null } as Awaited<ReturnType<typeof supabase.rpc>>)
-    .mockResolvedValueOnce({ data: null, error: { message: 'Player not found' } } as Awaited<ReturnType<typeof supabase.rpc>>);
-  await expect(openDirectConversation('friend-id')).resolves.toBe('chat-id');
-  expect(supabase.rpc).toHaveBeenCalledWith('open_direct_conversation', { p_user_id: 'friend-id' });
-  await expect(openDirectConversation('friend-id')).rejects.toThrow('Couldn’t open this chat.');
 });

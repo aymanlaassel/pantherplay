@@ -66,8 +66,6 @@ async function openFriends() {
 
 test('shows friends and incoming requests and searches names without case sensitivity', async () => {
   await openFriends();
-  await fireEvent.press(screen.getByRole('button', { name: 'Find Players' }));
-  expect(mockPush).toHaveBeenCalledWith('/find-players');
   expect(screen.getByText(felipe.fullName)).toBeTruthy();
   expect(screen.getByText(maya.fullName)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Accept' })).toBeTruthy();
@@ -171,10 +169,4 @@ test('refreshes a stale request into Friends if it was already accepted elsewher
   await fireEvent.press(screen.getByRole('button', { name: 'Decline' }));
   expect(screen.getByText('No incoming requests.')).toBeTruthy();
   expect(screen.getByRole('button', { name: maya.fullName })).toBeTruthy();
-});
-
-test('opens the New Chat picker from Chats', async () => {
-  await render(<SocialScreen />);
-  await fireEvent.press(screen.getByRole('button', { name: 'New Chat' }));
-  expect(mockPush).toHaveBeenCalledWith('/new-chat');
 });
