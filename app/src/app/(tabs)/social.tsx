@@ -1,15 +1,17 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { FlatList, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { getConversations, type Conversation } from '@/api/chat';
+import { getFriends, respondToFriendRequest, type FriendsList } from '@/api/friends';
+import type { Profile } from '@/api/types';
+import { ButtonFilled } from '@/components/button-filled';
 import { ButtonOutline } from '@/components/button-outline';
 import { InitialsAvatar } from '@/components/initials-avatar';
 import { formatDay } from '@/lib/format-time';
 import { initials } from '@/lib/initials';
 import { colors, radius, space, typography } from '@/theme';
 
-type Friend = { id: string; name: string; initials: string };
 type ChatResult = { attempt: number; data: Conversation[] | null };
 
 function formatTimestamp(iso: string): string {
@@ -18,14 +20,6 @@ function formatTimestamp(iso: string): string {
     ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     : day;
 }
-
-const friends: Friend[] = [
-  { id: '1', name: 'Igor', initials: 'IG' },
-  { id: '2', name: 'Felipe', initials: 'FT' },
-  { id: '3', name: 'Ayman', initials: 'AY' },
-  { id: '4', name: 'Bryant', initials: 'BR' },
-  { id: '5', name: 'Asad', initials: 'AS' },
-];
 
 export default function SocialScreen() {
   const router = useRouter();
@@ -53,7 +47,6 @@ export default function SocialScreen() {
     (filter === 'All' || (filter === 'Groups' ? conversation.kind === 'game' : conversation.unread)) &&
     conversation.title.toLowerCase().includes(query),
   );
-  const visibleFriends = friends.filter((friend) => friend.name.toLowerCase().includes(query));
 
   return (
     <View style={styles.screen}>
@@ -79,6 +72,7 @@ export default function SocialScreen() {
       </View>
       {tab === 'Chats' ? (
         <>
+          <ButtonOutline label="New Chat" onPress={() => router.push('/new-chat')} />
           <View style={styles.filters}>
             {(['All', 'Groups', 'Unread'] as const).map((name) => (
               <Pressable
@@ -100,6 +94,7 @@ export default function SocialScreen() {
           )}
           {loaded && result.data && (
             <FlatList
+              keyboardShouldPersistTaps="handled"
               data={visibleConversations}
               keyExtractor={(item) => item.id}
               contentContainerStyle={styles.list}
@@ -133,20 +128,117 @@ export default function SocialScreen() {
           )}
         </>
       ) : (
-        <FlatList
-          data={visibleFriends}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          ListEmptyComponent={<Text style={styles.empty}>No friends found.</Text>}
-          renderItem={({ item }) => (
-            <View style={styles.row}>
-              <View style={styles.avatar}><Text style={styles.name}>{item.initials}</Text></View>
-              <Text style={styles.name}>{item.name}</Text>
-            </View>
-          )}
-        />
+        <>
+          <ButtonOutline label="Find Players" onPress={() => router.push('/find-players')} />
+          <FriendsTab query={query} openPlayer={(id) => router.push({ pathname: '/player/[id]', params: { id } })} />
+        </>
       )}
     </View>
+  );
+}
+
+function FriendsTab({ query, openPlayer }: { query: string; openPlayer: (id: string) => void }) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ attempt: number; data: FriendsList | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState(false);
+  const responding = useRef(false);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setResult(null);
+    setActionError(false);
+    getFriends().then(
+      (data) => { if (active) setResult({ attempt, data }); },
+      () => { if (active) setResult({ attempt, data: null }); },
+    );
+    return () => { active = false; };
+  }, [attempt]));
+
+  const reload = () => setAttempt((value) => value + 1);
+  const respond = async (id: string, response: 'accept' | 'decline') => {
+    if (responding.current) return;
+    responding.current = true;
+    setBusy(true);
+    setActionError(false);
+    try {
+      await respondToFriendRequest(id, response);
+      reload();
+    } catch {
+      setActionError(true);
+    } finally {
+      responding.current = false;
+      setBusy(false);
+    }
+  };
+
+  if (result?.attempt !== attempt) return <Text style={styles.empty}>Loading friends…</Text>;
+  if (!result.data) {
+    return (
+      <View style={styles.state}>
+        <Text style={styles.empty}>Couldn&apos;t load friends.</Text>
+        <ButtonOutline label="Try again" onPress={reload} />
+      </View>
+    );
+  }
+
+  const matches = (profile: Profile) => profile.fullName.toLowerCase().includes(query);
+  const sections = [
+    {
+      key: 'incoming',
+      title: 'Incoming requests',
+      data: result.data.incoming.filter(matches),
+      empty: result.data.incoming.length ? 'No matching requests.' : 'No incoming requests.',
+    },
+    {
+      key: 'friends',
+      title: 'Friends',
+      data: result.data.friends.filter(matches),
+      empty: result.data.friends.length ? 'No matching friends.' : 'No friends yet.',
+    },
+  ];
+
+  return (
+    <SectionList
+      keyboardShouldPersistTaps="handled"
+      sections={sections}
+      style={styles.friendsList}
+      keyExtractor={(item) => item.id}
+      contentContainerStyle={styles.list}
+      stickySectionHeadersEnabled={false}
+      ListHeaderComponent={actionError ? (
+        <Text style={styles.actionError} accessibilityLiveRegion="polite">Couldn&apos;t respond to the request. Try again.</Text>
+      ) : undefined}
+      renderSectionHeader={({ section }) => <Text accessibilityRole="header" style={styles.sectionTitle}>{section.title}</Text>}
+      renderSectionFooter={({ section }) => section.data.length === 0
+        ? <Text style={styles.empty}>{section.empty}</Text>
+        : null}
+      renderItem={({ item, section }) => {
+        const identity = (
+          <>
+            <InitialsAvatar initials={initials(item.fullName)} imageUrl={item.avatarUrl} size={48} />
+            <Text numberOfLines={2} style={[styles.name, styles.details]}>{item.fullName}</Text>
+          </>
+        );
+
+        if (section.key === 'friends') {
+          return (
+            <Pressable style={styles.row} accessibilityRole="button" accessibilityLabel={item.fullName} onPress={() => openPlayer(item.id)}>
+              {identity}
+            </Pressable>
+          );
+        }
+        return (
+          <View style={styles.request}>
+            <View style={styles.identity}>{identity}</View>
+            <View style={styles.requestActions}>
+              <ButtonFilled label="Accept" disabled={busy} onPress={() => void respond(item.id, 'accept')} />
+              <ButtonOutline label="Decline" disabled={busy} onPress={() => void respond(item.id, 'decline')} />
+            </View>
+          </View>
+        );
+      }}
+    />
   );
 }
 
@@ -164,14 +256,19 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', marginVertical: space[12] },
   tab: { flex: 1, alignItems: 'center', padding: space[12], borderBottomWidth: 2, borderBottomColor: colors.border.default },
   selectedTab: { borderBottomColor: colors.border.gold },
-  filters: { flexDirection: 'row', gap: space[8], marginBottom: space[12] },
+  filters: { flexDirection: 'row', gap: space[8], marginVertical: space[12] },
   filter: { flex: 1, alignItems: 'center', padding: space[12], borderRadius: radius.pill, backgroundColor: colors.bg.neutral },
   selectedFilter: { backgroundColor: colors.bg.brand },
   filterLabel: { ...typography['Body/Strong'], color: colors.text.primary },
   selectedFilterLabel: { color: colors.text.inverse },
   list: { gap: space[8], paddingBottom: space[16] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[12], padding: space[12], borderRadius: radius.card, backgroundColor: colors.bg.surface },
-  avatar: { width: 48, height: 48, borderRadius: radius.pill, backgroundColor: colors.bg.avatar, alignItems: 'center', justifyContent: 'center' },
+  friendsList: { marginTop: space[8] },
+  sectionTitle: { ...typography['Body/Strong'], color: colors.text.primary, paddingVertical: space[4] },
+  request: { gap: space[8], padding: space[12], borderRadius: radius.card, backgroundColor: colors.bg.surface },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
+  requestActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  actionError: { ...typography['Body/Regular'], color: colors.text.error },
   details: { flex: 1, gap: space[8] },
   name: { ...typography['Body/Strong'], color: colors.text.primary },
   supporting: { ...typography['Body/Regular'], color: colors.text.muted },

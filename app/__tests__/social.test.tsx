@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { getConversations, markRead, type Conversation } from '@/api/chat';
+import { getFriends, respondToFriendRequest, type FriendsList } from '@/api/friends';
 
 import SocialScreen from '@/app/(tabs)/social';
 
@@ -11,6 +12,11 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
 }));
 jest.mock('@/api/chat', () => ({ getConversations: jest.fn(), markRead: jest.fn() }));
+jest.mock('@/api/friends', () => ({ getFriends: jest.fn(), respondToFriendRequest: jest.fn() }));
+
+const felipe = { id: 'friend-felipe', fullName: 'Felipe Torres', avatarUrl: null, campus: null };
+const maya = { id: 'request-maya', fullName: 'Maya Thomas', avatarUrl: null, campus: null };
+const people: FriendsList = { friends: [felipe], incoming: [maya] };
 
 const time = '2025-11-30T18:00:00Z';
 const chats: Conversation[] = [
@@ -23,6 +29,8 @@ const chats: Conversation[] = [
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getConversations).mockResolvedValue(chats);
+  jest.mocked(getFriends).mockResolvedValue(people);
+  jest.mocked(respondToFriendRequest).mockResolvedValue(undefined);
 });
 
 test('renders conversations with previews, timestamps, initials, and unread labels', async () => {
@@ -51,29 +59,76 @@ test('filters chats by Groups and Unread, then restores All', async () => {
   expect(screen.getByText('Asad')).toBeTruthy();
 });
 
-test('switches to Friends and searches names without case sensitivity', async () => {
+async function openFriends() {
   await render(<SocialScreen />);
   await fireEvent.press(screen.getByRole('tab', { name: 'Friends' }));
-  for (const name of ['Igor', 'Felipe', 'Ayman', 'Bryant', 'Asad']) {
-    expect(screen.getByText(name)).toBeTruthy();
-  }
+}
+
+test('shows friends and incoming requests and searches names without case sensitivity', async () => {
+  await openFriends();
+  await fireEvent.press(screen.getByRole('button', { name: 'Find Players' }));
+  expect(mockPush).toHaveBeenCalledWith('/find-players');
+  expect(screen.getByText(felipe.fullName)).toBeTruthy();
+  expect(screen.getByText(maya.fullName)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Accept' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Groups' })).toBeNull();
   await fireEvent.changeText(screen.getByLabelText('Search chats or people'), '  FELIPE  ');
-  expect(screen.getByText('Felipe')).toBeTruthy();
+  expect(screen.getByText(felipe.fullName)).toBeTruthy();
   expect(screen.getByText('FT')).toBeTruthy();
-  expect(screen.queryByText('Igor')).toBeNull();
+  expect(screen.queryByText(maya.fullName)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: felipe.fullName }));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/player/[id]', params: { id: felipe.id } });
+  await fireEvent.changeText(screen.getByLabelText('Search chats or people'), 'MAYA');
+  expect(screen.getByText(maya.fullName)).toBeTruthy();
+  expect(screen.getByText('No matching friends.')).toBeTruthy();
 });
 
-test('shows empty states for both lists and restores chats when search is cleared', async () => {
-  await render(<SocialScreen />);
-  await fireEvent.changeText(screen.getByLabelText('Search chats or people'), 'no match');
-  expect(screen.getByText('No conversations found.')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('tab', { name: 'Friends' }));
-  expect(screen.getByText('No friends found.')).toBeTruthy();
+test('shows empty states for friends and requests and restores Chats', async () => {
+  jest.mocked(getFriends).mockResolvedValue({ friends: [], incoming: [] });
+  await openFriends();
+  expect(screen.getByText('No friends yet.')).toBeTruthy();
+  expect(screen.getByText('No incoming requests.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('tab', { name: 'Chats' }));
-  await fireEvent.changeText(screen.getByLabelText('Search chats or people'), '');
-  expect(screen.queryByText('No conversations found.')).toBeNull();
   expect(screen.getByText('Igor')).toBeTruthy();
+});
+
+test('shows loading and retries a failed Friends load', async () => {
+  let fail!: (error: Error) => void;
+  jest.mocked(getFriends).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+  await openFriends();
+  expect(screen.getByText('Loading friends…')).toBeTruthy();
+  await act(async () => fail(new Error('Offline')));
+  expect(screen.getByText("Couldn't load friends.")).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  expect(screen.getByText(felipe.fullName)).toBeTruthy();
+});
+
+test('accept moves a request into Friends and prevents a second response while pending', async () => {
+  let finish!: () => void;
+  jest.mocked(respondToFriendRequest).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  await openFriends();
+  await fireEvent.press(screen.getByRole('button', { name: 'Accept' }));
+  const decline = screen.getByRole('button', { name: 'Decline', disabled: true });
+  await fireEvent.press(decline);
+  expect(respondToFriendRequest).toHaveBeenCalledTimes(1);
+  expect(respondToFriendRequest).toHaveBeenCalledWith(maya.id, 'accept');
+  jest.mocked(getFriends).mockResolvedValue({ friends: [felipe, maya], incoming: [] });
+  await act(async () => finish());
+  expect(screen.getByText('No incoming requests.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: maya.fullName })).toBeTruthy();
+});
+
+test('a failed decline can be retried and a successful decline removes the request', async () => {
+  jest.mocked(respondToFriendRequest).mockRejectedValueOnce(new Error('Offline'));
+  await openFriends();
+  await fireEvent.press(screen.getByRole('button', { name: 'Decline' }));
+  expect(screen.getByText("Couldn't respond to the request. Try again.")).toBeTruthy();
+  expect(screen.getByText(maya.fullName)).toBeTruthy();
+  jest.mocked(getFriends).mockResolvedValue({ friends: [felipe], incoming: [] });
+  await fireEvent.press(screen.getByRole('button', { name: 'Decline' }));
+  expect(respondToFriendRequest).toHaveBeenLastCalledWith(maya.id, 'decline');
+  expect(screen.queryByText(maya.fullName)).toBeNull();
+  expect(screen.getByText('No incoming requests.')).toBeTruthy();
 });
 
 test('combines chat search with the selected filter', async () => {
@@ -108,4 +163,18 @@ test('opens the selected conversation without clearing unread in the list', asyn
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/chat/[id]', params: { id: '1' } });
   expect(screen.getByRole('button', { name: 'Igor, unread' })).toBeTruthy();
   expect(markRead).not.toHaveBeenCalled();
+});
+
+test('refreshes a stale request into Friends if it was already accepted elsewhere', async () => {
+  await openFriends();
+  jest.mocked(getFriends).mockResolvedValue({ friends: [felipe, maya], incoming: [] });
+  await fireEvent.press(screen.getByRole('button', { name: 'Decline' }));
+  expect(screen.getByText('No incoming requests.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: maya.fullName })).toBeTruthy();
+});
+
+test('opens the New Chat picker from Chats', async () => {
+  await render(<SocialScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: 'New Chat' }));
+  expect(mockPush).toHaveBeenCalledWith('/new-chat');
 });

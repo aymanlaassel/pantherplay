@@ -1,10 +1,12 @@
 // Player profile: another player's photo or initials, name, home campus and games played.
 // Opened from Game detail's host and players rows. More opens Report and Block.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { getFriendship, sendFriendRequest, type Friendship } from '@/api/friends';
+import { ButtonFilled } from '@/components/button-filled';
 import { ButtonOutline } from '@/components/button-outline';
 import { Icon } from '@/components/icon';
 import { InitialsAvatar } from '@/components/initials-avatar';
@@ -60,7 +62,7 @@ export default function PlayerProfileScreen() {
             <Text style={styles.statValue}>{data.gamesPlayed}</Text>
             <Text style={styles.statLabel}>{data.gamesPlayed === 1 ? 'Game played' : 'Games played'}</Text>
           </View>
-          {/* Actions (Add friend, W8-20) go here. */}
+          {!data.isMe ? <FriendshipAction key={data.profile.id} playerId={data.profile.id} /> : null}
           <ReportSheet
             visible={moreOpen}
             reports={[{ type: 'user', id: data.profile.id, label: `Report ${data.profile.fullName}` }]}
@@ -71,6 +73,68 @@ export default function PlayerProfileScreen() {
         </>
       ) : null}
     </ScrollView>
+  );
+}
+
+function FriendshipAction({ playerId }: { playerId: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ relationship: Friendship } | 'error' | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
+  const inFlight = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    getFriendship(playerId).then(
+      (relationship) => { if (active) setResult({ relationship }); },
+      () => { if (active) setResult('error'); },
+    );
+    return () => { active = false; };
+  }, [playerId, attempt]);
+
+  const retryStatus = () => {
+    setResult(null);
+    setAttempt((value) => value + 1);
+  };
+  const send = async () => {
+    if (inFlight.current || submitted || !result || result === 'error' || result.relationship) return;
+    inFlight.current = true;
+    setSending(true);
+    setSendError(false);
+    try {
+      await sendFriendRequest(playerId);
+      setSubmitted(true);
+    } catch {
+      setSendError(true);
+    } finally {
+      // Only a visible friendship row confirms the send. The RPC returns
+      // success even when it silently skips a request.
+      retryStatus();
+      inFlight.current = false;
+      setSending(false);
+    }
+  };
+
+  if (!result) return <ActivityIndicator accessibilityLabel="Checking friendship" color={colors.icon.active} />;
+  if (result === 'error') {
+    return (
+      <View style={styles.friendshipAction}>
+        <Text style={styles.body}>Couldn&apos;t check friendship status.</Text>
+        <ButtonOutline label="Check again" onPress={retryStatus} />
+      </View>
+    );
+  }
+  if (result.relationship === 'friends') return <Text style={styles.body}>Friends</Text>;
+  if (result.relationship === 'outgoing') return <Text style={styles.body}>Request sent</Text>;
+  if (result.relationship === 'incoming') return <Text style={styles.body}>Respond to this request in Social → Friends.</Text>;
+  if (submitted) return <Text style={styles.body} accessibilityLiveRegion="polite">Request status unavailable.</Text>;
+
+  return (
+    <View style={styles.friendshipAction}>
+      {sendError ? <Text style={styles.body} accessibilityLiveRegion="polite">Couldn&apos;t confirm the request. Try again.</Text> : null}
+      <ButtonFilled label={sending ? 'Sending…' : 'Add Friend'} disabled={sending} onPress={() => void send()} />
+    </View>
   );
 }
 
@@ -86,6 +150,7 @@ const styles = StyleSheet.create({
   name: { ...typography['Title/Game'], color: colors.text.primary },
   campus: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   caption: { ...typography['Body/Medium'], color: colors.text.muted },
+  friendshipAction: { gap: space[8] },
   stat: { padding: space[16], gap: space[4], borderRadius: radius.card, backgroundColor: colors.bg.surface, borderWidth: 1, borderColor: colors.border.default },
   statValue: { ...typography.Price, color: colors.text.primary },
   statLabel: { ...typography.Label, color: colors.text.muted },

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 
+import { getMyUsername } from '@/api/usernames';
 import RootLayout from '@/app/_layout';
 import { getSession, onAuthChange, type Session } from '@/lib/auth';
 
@@ -11,11 +12,14 @@ jest.mock('expo-splash-screen', () => ({
   hideAsync: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+jest.mock('@/api/usernames', () => ({ getMyUsername: jest.fn() }));
 jest.mock('@/lib/auth', () => ({ getSession: jest.fn(), onAuthChange: jest.fn() }));
 // The navigator itself is not under test. The mock shows an "app" marker plus one line per
 // screen you can currently reach, so the tests can see what the auth gate lets through.
 jest.mock('expo-router', () => {
   const { Text } = jest.requireActual('react-native');
+  const { useContext } = jest.requireActual('react');
+  const { UsernameSavedContext } = jest.requireActual('@/features/username/username-form');
   const Stack = ({ children }: { children: React.ReactNode }) => (
     <>
       <Text>app</Text>
@@ -23,9 +27,15 @@ jest.mock('expo-router', () => {
     </>
   );
   // `options` rides along as a prop so tests can read a screen's options from its testID.
-  Stack.Screen = ({ name, options }: { name: string; options?: object }) => (
-    <Text testID={`route-${name}`} {...{ options }}>{`screen:${name}`}</Text>
-  );
+  Stack.Screen = ({ name, options }: { name: string; options?: object }) => {
+    const refreshUsername = useContext(UsernameSavedContext);
+    return (
+      <>
+        <Text testID={`route-${name}`} {...{ options }}>{`screen:${name}`}</Text>
+        {name === 'choose-username' ? <Text onPress={refreshUsername} role="button">Username saved</Text> : null}
+      </>
+    );
+  };
   Stack.Protected = ({ guard, children }: { guard: boolean; children: React.ReactNode }) => (guard ? children : null);
   return { Stack };
 });
@@ -38,6 +48,7 @@ const SESSION = { user: { id: 'user-1' } } as Session;
 beforeEach(() => {
   jest.mocked(SplashScreen.hideAsync).mockClear();
   mockGetSession.mockResolvedValue(null);
+  jest.mocked(getMyUsername).mockResolvedValue('my_username');
   mockOnAuthChange.mockReturnValue(jest.fn());
 });
 
@@ -137,4 +148,38 @@ describe('auth gate', () => {
       expect(screen.getByTestId(`route-${route}`).props.options).toEqual({ headerShown: false });
     }
   });
+});
+
+test('a saved session without a username can only reach username setup', async () => {
+  mockUseFonts.mockReturnValue([true, null]);
+  mockGetSession.mockResolvedValue(SESSION);
+  jest.mocked(getMyUsername).mockResolvedValue(null);
+  await render(<RootLayout />);
+  expect(getMyUsername).toHaveBeenCalledWith(SESSION.user.id);
+  expect(screen.getByText('screen:choose-username')).toBeTruthy();
+  for (const route of ['(tabs)', 'player/[id]', 'chat/[id]', 'settings/username', 'find-players', '(onboarding)']) {
+    expect(screen.queryByText(`screen:${route}`)).toBeNull();
+  }
+});
+
+test('fails closed and rechecks the username after a network failure', async () => {
+  mockUseFonts.mockReturnValue([true, null]);
+  mockGetSession.mockResolvedValue(SESSION);
+  jest.mocked(getMyUsername).mockRejectedValueOnce(new Error('offline'));
+  await render(<RootLayout />);
+  expect(screen.getByText('Couldn’t check your username.')).toBeTruthy();
+  expect(screen.queryByText('screen:(tabs)')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  expect(screen.getByText('screen:(tabs)')).toBeTruthy();
+  expect(screen.queryByText('screen:choose-username')).toBeNull();
+});
+
+test('rechecks a saved username and leaves setup without another sign-in', async () => {
+  mockUseFonts.mockReturnValue([true, null]);
+  mockGetSession.mockResolvedValue(SESSION);
+  jest.mocked(getMyUsername).mockResolvedValueOnce(null).mockResolvedValueOnce('new_handle');
+  await render(<RootLayout />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Username saved' }));
+  expect(screen.getByText('screen:(tabs)')).toBeTruthy();
+  expect(screen.queryByText('screen:choose-username')).toBeNull();
 });
