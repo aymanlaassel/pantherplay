@@ -105,6 +105,7 @@ export default function RootLayout() {
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="notifications" options={{headerShown: false}} />
           <Stack.Screen name="player/[id]" options={{headerShown: false}} />
+          <Stack.Screen name="new-chat" options={{ title: 'New Chat', headerTransparent: false, headerBackButtonDisplayMode: 'minimal' }} />
           <Stack.Screen name="find-players" options={{ title: 'Find Players', headerTransparent: false, headerBackButtonDisplayMode: 'minimal' }} />
           <Stack.Screen name="settings/username" options={{ title: 'Username', headerTransparent: false, headerBackButtonDisplayMode: 'minimal' }} />
           <Stack.Screen name="settings/index" options={{headerShown: false}} />

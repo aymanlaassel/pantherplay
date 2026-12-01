@@ -181,3 +181,9 @@ test('refreshes a stale request into Friends if it was already accepted elsewher
   expect(screen.getByText('No incoming requests.')).toBeTruthy();
   expect(screen.getByRole('button', { name: maya.fullName })).toBeTruthy();
 });
+
+test('opens the New Chat picker from Chats', async () => {
+  await render(<SocialScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: 'New Chat' }));
+  expect(mockPush).toHaveBeenCalledWith('/new-chat');
+});

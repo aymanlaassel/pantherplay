@@ -72,6 +72,7 @@ export default function SocialScreen() {
       </View>
       {tab === 'Chats' ? (
         <>
+          <ButtonOutline label="New Chat" onPress={() => router.push('/new-chat')} />
           <View style={styles.filters}>
             {(['All', 'Groups', 'Unread'] as const).map((name) => (
               <Pressable
@@ -260,7 +261,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', marginVertical: space[12] },
   tab: { flex: 1, alignItems: 'center', padding: space[12], borderBottomWidth: 2, borderBottomColor: colors.border.default },
   selectedTab: { borderBottomColor: colors.border.gold },
-  filters: { flexDirection: 'row', gap: space[8], marginBottom: space[12] },
+  filters: { flexDirection: 'row', gap: space[8], marginVertical: space[12] },
   filter: { flex: 1, alignItems: 'center', padding: space[12], borderRadius: radius.pill, backgroundColor: colors.bg.neutral },
   selectedFilter: { backgroundColor: colors.bg.brand },
   filterLabel: { ...typography['Body/Strong'], color: colors.text.primary },
