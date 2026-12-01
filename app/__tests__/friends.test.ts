@@ -68,15 +68,24 @@ test('uses only the RPC to send and rejects self-requests before any database ca
   expect(supabase.from).not.toHaveBeenCalled();
 });
 
-test.each(['accept', 'decline'] as const)('%s scopes the action to the signed-in recipient and pending rows', async (response) => {
-  // PostgREST returns success even when no pending row matches.
-  const eq = jest.fn().mockReturnThis();
-  eq.mockImplementationOnce(() => ({ eq })).mockImplementationOnce(() => ({ eq }))
-    .mockResolvedValueOnce({ error: null });
-  const table = { update: jest.fn(() => ({ eq })), delete: jest.fn(() => ({ eq })) };
+function mockRespond(rows: unknown[]) {
+  const query = { eq: jest.fn(), select: jest.fn(() => Promise.resolve({ data: rows, error: null })) };
+  query.eq.mockReturnValue(query);
+  const table = { update: jest.fn(() => query), delete: jest.fn(() => query) };
   jest.mocked(supabase.from).mockReturnValueOnce(table as unknown as ReturnType<typeof supabase.from>);
-  await expect(respondToFriendRequest('alex', response)).resolves.toBeUndefined();
-  expect(eq.mock.calls).toEqual([['requester_id', 'alex'], ['addressee_id', 'me'], ['status', 'pending']]);
+  return { query, table };
+}
+
+test.each(['accept', 'decline'] as const)('%s scopes the action to the signed-in recipient and pending rows', async (response) => {
+  const { query, table } = mockRespond([{ requester_id: 'alex' }]);
+  await expect(respondToFriendRequest('alex', response)).resolves.toBe(true);
+  expect(query.eq.mock.calls).toEqual([['requester_id', 'alex'], ['addressee_id', 'me'], ['status', 'pending']]);
   if (response === 'accept') expect(table.update).toHaveBeenCalledWith({ status: 'accepted' });
   else expect(table.delete).toHaveBeenCalledTimes(1);
+});
+
+test.each(['accept', 'decline'] as const)('%s reports a request that no longer exists', async (response) => {
+  // PostgREST returns success even when no pending row matches, so an empty result means it was withdrawn.
+  mockRespond([]);
+  await expect(respondToFriendRequest('alex', response)).resolves.toBe(false);
 });

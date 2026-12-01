@@ -30,7 +30,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getConversations).mockResolvedValue(chats);
   jest.mocked(getFriends).mockResolvedValue(people);
-  jest.mocked(respondToFriendRequest).mockResolvedValue(undefined);
+  jest.mocked(respondToFriendRequest).mockResolvedValue(true);
 });
 
 test('renders conversations with previews, timestamps, initials, and unread labels', async () => {
@@ -105,7 +105,7 @@ test('shows loading and retries a failed Friends load', async () => {
 
 test('accept moves a request into Friends and prevents a second response while pending', async () => {
   let finish!: () => void;
-  jest.mocked(respondToFriendRequest).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  jest.mocked(respondToFriendRequest).mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve(true); }));
   await openFriends();
   await fireEvent.press(screen.getByRole('button', { name: 'Accept' }));
   const decline = screen.getByRole('button', { name: 'Decline', disabled: true });
@@ -163,6 +163,15 @@ test('opens the selected conversation without clearing unread in the list', asyn
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/chat/[id]', params: { id: '1' } });
   expect(screen.getByRole('button', { name: 'Igor, unread' })).toBeTruthy();
   expect(markRead).not.toHaveBeenCalled();
+});
+
+test('a withdrawn request says so and drops off the list', async () => {
+  jest.mocked(respondToFriendRequest).mockResolvedValueOnce(false);
+  await openFriends();
+  jest.mocked(getFriends).mockResolvedValue({ friends: [felipe], incoming: [] });
+  await fireEvent.press(screen.getByRole('button', { name: 'Accept' }));
+  expect(screen.getByText('This request is no longer available.')).toBeTruthy();
+  expect(screen.queryByText(maya.fullName)).toBeNull();
 });
 
 test('refreshes a stale request into Friends if it was already accepted elsewhere', async () => {

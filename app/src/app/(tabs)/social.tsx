@@ -141,6 +141,8 @@ function FriendsTab({ query, openPlayer }: { query: string; openPlayer: (id: str
   const [result, setResult] = useState<{ attempt: number; data: FriendsList | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(false);
+  // Survives the reload that follows, unlike actionError.
+  const [gone, setGone] = useState(false);
   const responding = useRef(false);
 
   useFocusEffect(useCallback(() => {
@@ -160,8 +162,9 @@ function FriendsTab({ query, openPlayer }: { query: string; openPlayer: (id: str
     responding.current = true;
     setBusy(true);
     setActionError(false);
+    setGone(false);
     try {
-      await respondToFriendRequest(id, response);
+      if ((await respondToFriendRequest(id, response)) === false) setGone(true);
       reload();
     } catch {
       setActionError(true);
@@ -205,8 +208,10 @@ function FriendsTab({ query, openPlayer }: { query: string; openPlayer: (id: str
       keyExtractor={(item) => item.id}
       contentContainerStyle={styles.list}
       stickySectionHeadersEnabled={false}
-      ListHeaderComponent={actionError ? (
-        <Text style={styles.actionError} accessibilityLiveRegion="polite">Couldn&apos;t respond to the request. Try again.</Text>
+      ListHeaderComponent={actionError || gone ? (
+        <Text style={styles.actionError} accessibilityLiveRegion="polite">
+          {gone ? 'This request is no longer available.' : "Couldn't respond to the request. Try again."}
+        </Text>
       ) : undefined}
       renderSectionHeader={({ section }) => <Text accessibilityRole="header" style={styles.sectionTitle}>{section.title}</Text>}
       renderSectionFooter={({ section }) => section.data.length === 0

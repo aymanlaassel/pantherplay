@@ -81,13 +81,16 @@ export async function sendFriendRequest(playerId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function respondToFriendRequest(requesterId: string, response: 'accept' | 'decline'): Promise<void> {
+// Returns false when the request no longer exists (withdrawn, or already answered elsewhere).
+export async function respondToFriendRequest(requesterId: string, response: 'accept' | 'decline'): Promise<boolean> {
   const me = await requireUserId();
   const table = supabase.from('friendships');
   const action = response === 'accept' ? table.update({ status: 'accepted' }) : table.delete();
-  const { error } = await action
+  const { data, error } = await action
     .eq('requester_id', requesterId)
     .eq('addressee_id', me)
-    .eq('status', 'pending');
+    .eq('status', 'pending')
+    .select('requester_id');
   if (error) throw new Error(error.message);
+  return data.length > 0;
 }
