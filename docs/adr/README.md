@@ -19,3 +19,4 @@ Status in brackets. "Decided" means the choice is made and only the write-up is 
 - 0006 Server-state library (TanStack Query recommended) **[open]**
 - 0007 What happens to `server/` (Express + Prisma): remove or keep **[open: ticket W2-12]**
 - [0008](./0008-production-supabase.md) Production Supabase on the Pro plan, in a shared account **[proposed: W8-26]**
+- [0010](./0010-public-usernames.md) Public usernames for finding friends **[accepted]**

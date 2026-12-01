@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import { getFriendship, sendFriendRequest } from '@/api/friends';
 import { getGamesPlayed, getPlayer } from '@/api/profile';
 import GameDetailScreen from '@/app/game/[id]';
 import PlayerProfileScreen from '@/app/player/[id]';
@@ -13,6 +14,7 @@ jest.mock('expo-router', () => ({
 jest.mock('@/api/delay', () => ({ delay: () => Promise.resolve() }));
 jest.mock('@/api/games', () => require('@/mock/games-api'));
 jest.mock('@/lib/auth', () => ({ getUserId: jest.fn(async () => 'me') }));
+jest.mock('@/api/friends', () => ({ getFriendship: jest.fn(), sendFriendRequest: jest.fn() }));
 jest.mock('@/api/profile', () => ({ getPlayer: jest.fn(), getGamesPlayed: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
@@ -28,6 +30,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getPlayer).mockResolvedValue(MAYA);
   jest.mocked(getGamesPlayed).mockResolvedValue(12);
+  jest.mocked(getFriendship).mockResolvedValue(null);
+  jest.mocked(sendFriendRequest).mockResolvedValue(undefined);
 });
 
 test('shows the name, initials, campus and games played', async () => {
@@ -102,4 +106,56 @@ describe('from Game detail', () => {
     await fireEvent.press(screen.getByRole('button', { name: `${first.fullName}'s profile` }));
     expect(router.push).toHaveBeenCalledWith(`/player/${first.id}`);
   });
+});
+
+test('Add Friend waits for the outgoing row before showing Request sent', async () => {
+  let finish!: () => void;
+  jest.mocked(sendFriendRequest).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  await openPlayer('p2');
+  await fireEvent.press(screen.getByRole('button', { name: 'Add Friend' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Sending…', disabled: true }));
+  expect(sendFriendRequest).toHaveBeenCalledTimes(1);
+  expect(sendFriendRequest).toHaveBeenCalledWith(MAYA.id);
+  expect(screen.queryByText('Request sent')).toBeNull();
+  jest.mocked(getFriendship).mockResolvedValue('outgoing');
+  await act(async () => finish());
+  expect(screen.getByText('Request sent')).toBeTruthy();
+});
+
+test('an RPC with no visible relationship gives neutral feedback', async () => {
+  await openPlayer('p2');
+  await fireEvent.press(screen.getByRole('button', { name: 'Add Friend' }));
+  expect(screen.getByText('Request status unavailable.')).toBeTruthy();
+  expect(screen.queryByText('Request sent')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add Friend' })).toBeNull();
+});
+
+test('shows incoming and existing friendships without a second Add Friend action', async () => {
+  jest.mocked(getFriendship).mockResolvedValue('incoming');
+  await openPlayer('p2');
+  expect(screen.getByText('Respond to this request in Social → Friends.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add Friend' })).toBeNull();
+  jest.mocked(getFriendship).mockResolvedValue('friends');
+  await openPlayer('p2');
+  expect(screen.getByText('Friends')).toBeTruthy();
+  expect(sendFriendRequest).not.toHaveBeenCalled();
+});
+
+test('hides friendship actions when viewing your own profile', async () => {
+  jest.mocked(getPlayer).mockResolvedValue({ ...MAYA, id: 'me' });
+  await openPlayer('me');
+  expect(screen.getByText(MAYA.fullName)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add Friend' })).toBeNull();
+  expect(getFriendship).not.toHaveBeenCalled();
+});
+
+test('a failed relationship check can be retried without sending again', async () => {
+  jest.mocked(getFriendship).mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('Offline'));
+  await openPlayer('p2');
+  await fireEvent.press(screen.getByRole('button', { name: 'Add Friend' }));
+  expect(screen.getByText("Couldn't check friendship status.")).toBeTruthy();
+  jest.mocked(getFriendship).mockResolvedValue('outgoing');
+  await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
+  expect(screen.getByText('Request sent')).toBeTruthy();
+  expect(sendFriendRequest).toHaveBeenCalledTimes(1);
 });

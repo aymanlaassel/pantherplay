@@ -39,7 +39,7 @@ export default function SignInScreen() {
         </Text>
         <Text style={styles.title}>Sign in to play</Text>
         <Text style={styles.body}>
-          New here or coming back, it&apos;s the same button. If you&apos;re new, we&apos;ll set up your profile next.
+          If you&apos;re new, choose a public username after signing in.
         </Text>
       </View>
 
