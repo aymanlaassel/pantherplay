@@ -66,6 +66,8 @@ async function openFriends() {
 
 test('shows friends and incoming requests and searches names without case sensitivity', async () => {
   await openFriends();
+  await fireEvent.press(screen.getByRole('button', { name: 'Find Players' }));
+  expect(mockPush).toHaveBeenCalledWith('/find-players');
   expect(screen.getByText(felipe.fullName)).toBeTruthy();
   expect(screen.getByText(maya.fullName)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Accept' })).toBeTruthy();

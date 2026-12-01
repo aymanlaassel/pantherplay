@@ -199,8 +199,8 @@ flowchart TD
 | **Discover / Home** | The live board: a campus toggle (MMC/BBC, same as Map), date chips, a search bar and game cards with a spots bar, plus a filter modal for sport, time and skill level. Shows a spinner while games load, an error with Try again if they fail, and "No games today" when there are none. The main screen. Games come from `getGames(campus)` in `src/api/`, read from Supabase, leaving out cancelled, completed and ended games; search and the date chips don't filter yet. |
 | **Map** | A native map (`react-native-maps`, see [ADR 0004](./adr/0004-map-tab.md)) with a pin for each game at the chosen campus (MMC/BBC), plus a bottom sheet listing them by start time. It loads the same `getGames(campus)` as Discover, so both tabs show the same games, with a spinner while loading and an error with Try again. Tap a game once to highlight it and center the map; tap again to open Game detail. |
 | **＋** | The center tab button. Opens Create game. |
-| **Social** | The fourth tab: a Chats list (All, Groups and Unread filters) and a Friends list, with search across both. See the [scope note](./social-page-scope.md). Chats load the signed-in member’s conversations from Supabase and open the chat screen. The Chats list refreshes when Social regains focus. Friends loads accepted friendships in either direction and pending requests addressed to the signed-in player. Search filters both sections by name. Accept updates the pending row and Decline deletes it, scoped to the signed-in recipient. Both actions refresh the list. Tapping a friend opens their Player profile. For now players find friends through games (Game detail → Player profile → Add Friend); there is no player search. |
-| **Profile** | Your photo or initials, your name, games played, and My Games (upcoming games you host or joined, soonest first; tap one to open it), plus the gear icon that opens Settings. Loads through `getProfile()`, `getMyGamesPlayed()` and `getMyGames()` in `src/api/profile.ts`, with a spinner and an error with Try again. Felipe decided on Nov 25 that My Games lives here and there is no reliability score; username and win/loss stay hidden. Edit profile doesn't do anything yet. |
+| **Social** | The fourth tab: a Chats list (All, Groups and Unread filters) and a Friends list, with search across both. See the [scope note](./social-page-scope.md). Chats load the signed-in member’s conversations from Supabase and open the chat screen. The Chats list refreshes when Social regains focus. Friends loads accepted friendships in either direction and pending requests addressed to the signed-in player. Search filters both sections by name. Accept updates the pending row and Decline deletes it, scoped to the signed-in recipient. Both actions refresh the list. Tapping a friend opens their Player profile. Find Players looks up a public username by exact match, so players can connect without a shared game. |
+| **Profile** | Your photo or initials, your name, games played, and My Games (upcoming games you host or joined, soonest first; tap one to open it), plus the gear icon that opens Settings. Loads through `getProfile()`, `getMyGamesPlayed()` and `getMyGames()` in `src/api/profile.ts`, with a spinner and an error with Try again. Felipe decided on Nov 25 that My Games lives here and there is no reliability score; win/loss stays hidden. Players can view and edit their public username from Settings. Edit profile doesn't do anything yet. |
 | **Chat** | A conversation opened from Social at `/chat/[id]`. It loads messages in database timestamp and ID order. Sending displays the saved text immediately. A conversation-scoped Realtime subscription receives new messages, deduplicates by ID, catches up from Supabase after reconnecting, and stops when the screen loses focus. The screen marks a contiguous run of displayed messages read through the newest timestamp in that run. Message options open the Report sheet for reporting a message or blocking a visible sender. The screen refreshes access and sender visibility from RLS after a block, when returning to the app, and periodically while open. |
 | **Game detail** | One game: when, where, who's going, spots left, and the Join button. It opens on top of the tabs with a back button. The game comes from `getGame(id)`; spots filled are counted from its players, and "Hosted N games" under the host is counted from the host's games (cancelled ones don't count). Join calls `joinGame(id)` and shows Joined or Waitlisted; once you're in, the button becomes Leave (`leaveGame(id)`). Waitlisted players see their place in line ("2nd on the waitlist"), counted from when each waitlisted player joined. One More button opens a bottom sheet: the host gets host options (Cancel game, which asks to confirm and then calls `cancelGame(id)`); everyone else gets the Report sheet (report the game or the host, or block the host). A confirmed game (half the spots filled, set by the database) shows a Confirmed badge. A cancelled game can't be joined. Has loading and error states with Try again. The game and Join and Leave all go to the database. |
 | **Player profile** | Another player's photo or initials, name, home campus and games played (joined games that have ended, not cancelled ones). Opened by tapping the host or a player on Game detail. Loads through `getPlayer(id)` and `getGamesPlayed(id)` in `src/api/profile.ts`; a missing or deleted player shows "This player isn't available". Its More button opens the Report sheet for that player. Add Friend uses `send_friend_request` for another visible player. The profile displays Request sent only after it can read an outgoing pending row. |
@@ -216,7 +216,7 @@ flowchart TD
 
 ## 4. Which screen do I land on? (the auth gate)
 
-**What it shows:** the check the app runs every time it opens.
+**What it shows:** the check the app runs every time it opens. After sign-in, the root navigator checks the saved username before opening any player-facing route. Accounts without one go to Choose a username, including accounts that previously completed onboarding. Saving the username rechecks the gate and resumes the existing onboarding flow. The database rejects new onboarding completion until a username is saved.
 
 **Key idea:** there's **no "Create account" button**. Google handles new and returning users with the same tap, and this check decides where they go.
 
@@ -224,7 +224,10 @@ flowchart TD
 flowchart TD
   Open(["App opens"]) --> HasSession{"Is someone<br/>signed in?"}
   HasSession -- no --> Welcome["Show Welcome → Sign in"]
-  HasSession -- yes --> Onboarded{"Has this person<br/>finished onboarding?<br/>(profiles.onboarding_completed_at)"}
+  HasSession -- yes --> HasUsername{"Has a username?"}
+  HasUsername -- no --> ChooseUsername["Choose a public username"]
+  ChooseUsername -- "save username" --> HasUsername
+  HasUsername -- yes --> Onboarded{"Has this person<br/>finished onboarding?<br/>(profiles.onboarding_completed_at)"}
   Onboarded -- no --> Onboarding["Show onboarding"]
   Onboarded -- yes --> Home["Show Discover"]
   Onboarding -- "finish last step" --> Save["Save profile<br/>set onboarding_completed_at"]
@@ -236,6 +239,7 @@ flowchart TD
 | Step | In charge of |
 |---|---|
 | **Is someone signed in?** | Checking the phone for a saved session (the token from Auth). No session means the person is new or signed out. |
+| **Has a username?** | The root layout checks `profiles.username` before opening the signed-in routes. |
 | **Has this person finished onboarding?** | Looking at their row in `profiles`. If `onboarding_completed_at` is empty, they signed in but haven't finished setup. |
 | **Save profile** | Saving the onboarding answers and stamping `onboarding_completed_at` with the current time, so the next launch goes straight to Discover. |
 
@@ -274,6 +278,7 @@ erDiagram
   PROFILES {
     uuid id PK "same as the signed-in user id"
     text display_name "required"
+    text username "public, unique lowercase handle"
     text avatar_url
     campus home_campus "MMC or BBC"
     timestamptz onboarding_completed_at
@@ -402,6 +407,7 @@ erDiagram
 | **`leave_game`** | game id | nothing | Marks you `left`. If you had a spot, the earliest waitlisted player gets it (`private.promote_from_waitlist`, shared with the block trigger). |
 | **`cancel_game`** | game id | nothing | Host only: sets the game to `cancelled`. Anyone else gets an error. |
 | **`open_direct_conversation`** | player id | the chat's id | Returns your direct chat with that player, creating it the first time; both of you get the same one. Rejects yourself, and answers "Player not found" for someone blocked either way, or when starting a new chat with someone who takes messages from friends only and isn't your friend. Chats you already have always open. Migration: `*_chat.sql`, changed in `*_block_and_chat_rules.sql`. |
+| **`find_player_by_username`** | exact username | profile ID, handle, name and avatar | Applies profile RLS, excludes the caller and requires a claimed username to search. Uses the unique username index. |
 | **`send_friend_request`** | player id | nothing | Sends a pending request. Already asked, blocked either way, or no such player: saves nothing and answers the same, so nobody learns they were blocked. The only way to send a request. Migration: `*_block_and_chat_rules.sql`. |
 | **`get_blocked_players`** | nothing | the players you blocked | Name and photo of each player you blocked, most recent first, for Settings > Blocked players. Needed because blocked profiles are hidden from normal reads. |
 

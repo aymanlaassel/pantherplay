@@ -1,5 +1,5 @@
 // Figma: Field (240:1128). Labelled text input, or a tappable read-only value when onPress is set.
-import { Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
 
 import { colors, radius, space, typography } from '@/theme';
 
@@ -14,6 +14,8 @@ type FieldProps = {
   required?: boolean;
   active?: boolean;
   keyboardType?: KeyboardTypeOptions;
+  autoCapitalize?: TextInputProps['autoCapitalize'];
+  autoCorrect?: boolean;
 };
 
 export function Field({
@@ -27,6 +29,8 @@ export function Field({
   required,
   active,
   keyboardType,
+  autoCapitalize,
+  autoCorrect,
 }: FieldProps) {
   const box = [styles.box, active ? styles.boxActive : null, error ? styles.boxError : null];
   return (
@@ -44,6 +48,8 @@ export function Field({
           placeholderTextColor={colors.text.muted}
           maxLength={maxLength}
           keyboardType={keyboardType}
+          autoCapitalize={autoCapitalize}
+          autoCorrect={autoCorrect}
           accessibilityLabel={label}
           style={[...box, styles.value]}
         />

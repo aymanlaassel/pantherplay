@@ -7,13 +7,14 @@ insert into auth.users (id, instance_id, aud, role, email, created_at, updated_a
   ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'sam@test.local', now(), now());
 
 -- TEST PROFILES: the sign-up trigger already made one per test user, so this fills them in
-insert into public.profiles (id, display_name, campus, onboarding_completed_at) values
-  ('00000000-0000-0000-0000-000000000001', 'Alex Rivera', 'MMC', now()),
-  ('00000000-0000-0000-0000-000000000002', 'Maya Thompson', 'MMC', now()),
-  ('00000000-0000-0000-0000-000000000003', 'Sam Okafor', 'BBC', now())
+insert into public.profiles (id, display_name, campus, username, onboarding_completed_at) values
+  ('00000000-0000-0000-0000-000000000001', 'Alex Rivera', 'MMC', 'alex_rivera', now()),
+  ('00000000-0000-0000-0000-000000000002', 'Maya Thompson', 'MMC', 'maya_thompson', now()),
+  ('00000000-0000-0000-0000-000000000003', 'Sam Okafor', 'BBC', 'sam_okafor', now())
 on conflict (id) do update set
   display_name = excluded.display_name,
   campus = excluded.campus,
+  username = excluded.username,
   onboarding_completed_at = excluded.onboarding_completed_at;
 
 -- TEST SPORTS: what each test user plays, and at what level

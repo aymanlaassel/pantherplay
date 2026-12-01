@@ -127,7 +127,10 @@ export default function SocialScreen() {
           )}
         </>
       ) : (
-        <FriendsTab query={query} openPlayer={(id) => router.push({ pathname: '/player/[id]', params: { id } })} />
+        <>
+          <ButtonOutline label="Find Players" onPress={() => router.push('/find-players')} />
+          <FriendsTab query={query} openPlayer={(id) => router.push({ pathname: '/player/[id]', params: { id } })} />
+        </>
       )}
     </View>
   );

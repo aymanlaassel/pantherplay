@@ -6,6 +6,7 @@ import RootLayout from '@/app/_layout';
 import DeleteAccountScreen from '@/app/settings/delete-account';
 import { getSession, onAuthChange, signOut, type Session } from '@/lib/auth';
 
+jest.mock('@/api/usernames', () => ({ getMyUsername: jest.fn(async () => 'test_handle') }));
 jest.mock('@/api/account', () => ({ deleteAccount: jest.fn() }));
 jest.mock('@/lib/auth', () => ({ getSession: jest.fn(), onAuthChange: jest.fn(), signOut: jest.fn() }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
