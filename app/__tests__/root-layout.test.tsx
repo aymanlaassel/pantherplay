@@ -3,6 +3,7 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { getMyUsername } from '@/api/usernames';
+import { unstable_settings } from '@/app/(auth)/_layout';
 import RootLayout from '@/app/_layout';
 import { getSession, onAuthChange, type Session } from '@/lib/auth';
 
@@ -15,7 +16,7 @@ jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock
 jest.mock('@/api/usernames', () => ({ getMyUsername: jest.fn() }));
 jest.mock('@/lib/auth', () => ({ getSession: jest.fn(), onAuthChange: jest.fn() }));
 // The navigator itself is not under test. The mock shows an "app" marker plus one line per
-// screen you can currently reach, so the tests can see what the auth gate lets through.
+// screen you can currently reach and the redirect target for a closed guard.
 jest.mock('expo-router', () => {
   const { Text } = jest.requireActual('react-native');
   const { useContext } = jest.requireActual('react');
@@ -36,7 +37,11 @@ jest.mock('expo-router', () => {
       </>
     );
   };
-  Stack.Protected = ({ guard, children }: { guard: boolean; children: React.ReactNode }) => (guard ? children : null);
+  Stack.Protected = ({ guard, children, redirectTo }: {
+    guard: boolean;
+    children: React.ReactNode;
+    redirectTo?: string;
+  }) => (guard ? children : redirectTo ? <Text testID="guard-redirect">{redirectTo}</Text> : null);
   return { Stack };
 });
 
@@ -128,9 +133,15 @@ describe('auth gate', () => {
     expect(screen.getByText('screen:(tabs)')).toBeTruthy();
     expect(screen.queryByText('screen:(auth)')).toBeNull();
 
+    expect(screen.getByText('screen:settings/index')).toBeTruthy();
+    // Igor's gate has a guard per state, so closed guards still render; none may send you to Welcome.
+    expect(screen.queryByText('/welcome')).toBeNull();
     await act(async () => onChange(null));
-    expect(screen.getByText('screen:(auth)')).toBeTruthy();
+    expect(screen.queryByText('screen:settings/index')).toBeNull();
     expect(screen.queryByText('screen:(tabs)')).toBeNull();
+    screen.getAllByTestId('guard-redirect').forEach((el) => expect(el).toHaveTextContent('/welcome'));
+    expect(screen.getByText('screen:(auth)')).toBeTruthy();
+    expect(unstable_settings.initialRouteName).toBe('welcome');
   });
 
   test('stops listening for sign-in changes when the layout goes away', async () => {

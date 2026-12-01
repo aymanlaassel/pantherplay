@@ -131,8 +131,8 @@ flowchart TB
 | `app/src/components/` | Reusable building blocks that many screens share (buttons, chips, icons). Named like the Figma components, so designers and developers mean the same thing. |
 | `app/src/features/` | Pieces that belong to one screen only, too specific to be shared components. `create-game/` holds the Create game form: its sections, pickers, validation rules and form state. `home/` holds Discover's header, search bar, date chips, game card and filter modal. `game-detail/` holds the sections of the Game detail page. `profile/` holds the Profile tab's sections. |
 | `app/src/theme/` | Colors, fonts, text styles, spacing and radius in one place, mirroring the Figma variables. Components use names like `colors.text.primary` (Figma `text/primary`), never hex codes, so changing a color is one edit. Light mode only. |
-| `app/src/api/` | The only place screens get data from: small functions like `getGames(campus)`, `getLocations(campus)` or `joinGame(id)`, so screens never write database queries themselves. `types.ts` holds the contract types (`Game`, `Player`, `Location`, `Profile`), which mirror the database tables. `joinGame`, `leaveGame` and `createGame` call the database functions `join_game`, `leave_game` and `create_game` (W5-03), so the database decides Joined or Waitlisted and `createGame` returns the new game's id. `getGames`, `getGame` and `getLocations` read Supabase (W5-02): one request brings a game with its host, sport, location and players, and `rows.ts` turns the snake_case rows into the contract types. `spotsFilled` and `myStatus` are still counted from the players, using the signed-in user's id from `lib/auth.ts`. Profile and notifications still return mock data after a short fake delay. |
-| `app/src/mock/` | Mock data for tests, and for the profile and notifications functions that aren't on Supabase yet. Screens never import it. `games-api.ts`, `locations-api.ts`, `safety-api.ts` and `privacy-api.ts` are stand-ins for `src/api/games.ts`, `src/api/locations.ts`, `src/api/safety.ts` and `src/api/privacy.ts` over the mock data, so screen tests run without a database (`jest.mock('@/api/games', () => require('@/mock/games-api'))`). `games.ts` is the one mock games set, deliberately hostile (full, cancelled, starting in 5 minutes, very long names, 47 games on one day) so screens are tested against bad cases. |
+| `app/src/api/` | The only place screens get data from: small functions like `getGames(campus)`, `getLocations(campus)` or `joinGame(id)`, so screens never write database queries themselves. `types.ts` holds the contract types (`Game`, `Player`, `Location`, `Profile`), which mirror the database tables. `joinGame`, `leaveGame` and `createGame` call the database functions `join_game`, `leave_game` and `create_game` (W5-03), so the database decides Joined or Waitlisted and `createGame` returns the new game's id. `getGames`, `getGame` and `getLocations` read Supabase (W5-02): one request brings a game with its host, sport, location and players, and `rows.ts` turns the snake_case rows into the contract types. `spotsFilled` and `myStatus` are still counted from the players, using the signed-in user's id from `lib/auth.ts`. Profile still returns mock data after a short fake delay. `notifications.ts` reads and marks your notifications and saves this phone's push token (W8-04). |
+| `app/src/mock/` | Mock data for tests, and for the profile functions that aren't on Supabase yet. Screens never import it. `games-api.ts`, `locations-api.ts`, `safety-api.ts`, `privacy-api.ts` and `notifications-api.ts` are stand-ins for `src/api/games.ts`, `src/api/locations.ts`, `src/api/safety.ts`, `src/api/privacy.ts` and `src/api/notifications.ts` over the mock data, so screen tests run without a database (`jest.mock('@/api/games', () => require('@/mock/games-api'))`). `games.ts` is the one mock games set, deliberately hostile (full, cancelled, starting in 5 minutes, very long names, 47 games on one day) so screens are tested against bad cases. |
 | `app/src/lib/supabase.ts` | Creating the one Supabase connection the whole app shares. |
 | `app/src/lib/auth.ts` | Sign in, sign out, and "who is signed in?". The only file that knows Google is involved. |
 | `supabase/migrations/` | Every database change, as numbered SQL files applied in order. Like git history for the database: anyone can rebuild the same database from scratch. |
@@ -207,7 +207,7 @@ flowchart TD
 | **Report sheet** | A bottom sheet (`src/features/safety/report-sheet.tsx`) to report a game, player or chat message with a reason and optional details, or block a player after confirming. Opened from More on Game detail and Player profile, and from incoming message options in Chat. Calls `report()` and `blockUser()` in `src/api/safety.ts`, which write to the `reports` and `blocks` tables. |
 | **Notifications** | Your list of updates (game cancelled, spot opened). Opened from the bell on Home. |
 | **Create game** | The full-screen form to host a game. Games can be up to 14 days ahead (the date picker stops there). Duration is 1, 1.5 or 2 hours, and the place is picked from the campus's fixed spots (`getLocations(campus)`). Posting it opens the new game's detail page. |
-| **Settings** | Opened from the gear on Profile. A mock profile, Account, Preferences, Privacy & Safety, Support, a placeholder Sign out, and Delete account. Blocked players shows how many players you blocked and opens their list. Who can message me shows Friends only or Everyone and opens a sheet to change it (`getDmPrivacy` / `setDmPrivacy` in `src/api/privacy.ts`). Terms & Privacy Policy opens a placeholder browser URL. Unfinished rows do nothing. |
+| **Settings** | Opened from the gear on Profile. A mock profile, Account, Preferences, Privacy & Safety, Support, Sign out (calls `signOut()` in `src/lib/auth.ts`; the auth gate then shows Welcome), and Delete account. Blocked players shows how many players you blocked and opens their list. Who can message me shows Friends only or Everyone and opens a sheet to change it (`getDmPrivacy` / `setDmPrivacy` in `src/api/privacy.ts`). Terms & Privacy Policy opens a placeholder browser URL. Unfinished rows do nothing. |
 | **Blocked players** | The players you blocked, each with Unblock, and "You haven't blocked anyone" when there are none. Loads through `getBlockedUsers()` (the `get_blocked_players` database function) and `unblockUser(id)` in `src/api/safety.ts`. Blocking itself happens from the Report sheet. |
 | **Delete account** | Warning and deleted-data list, exact DELETE confirmation, and Cancel. The enabled Delete action only goes back; no data is deleted. |
 | **Notification preferences** | Designed, but implementation is a later ticket. Settings does not navigate here yet. |
@@ -291,11 +291,10 @@ erDiagram
     uuid location_id FK
     timestamptz starts_at "always with timezone"
     int duration_minutes "60, 90 or 120"
-    int max_players
-    int min_players "game confirms at this count"
+    int max_players "2 to 30"
     skill_level skill_level
     text notes
-    game_status status "open, confirmed, full, cancelled, completed"
+    game_status status "open, confirmed, full, cancelled, completed; confirmed at half the spots"
   }
   GAME_PLAYERS {
     uuid game_id PK "with user_id, stops double-joining"
@@ -322,10 +321,14 @@ erDiagram
   }
   NOTIFICATIONS {
     uuid id PK
-    uuid user_id FK
-    text type
+    uuid user_id FK "who it's for"
+    text type "the app's NotificationType names"
     uuid game_id FK
-    timestamptz read_at
+    uuid actor_id FK "who joined, left or cancelled"
+    text title
+    text body
+    timestamptz read_at "empty means unread"
+    timestamptz created_at
   }
   CONVERSATIONS {
     uuid id PK
@@ -367,9 +370,10 @@ erDiagram
     timestamptz created_at
   }
   PUSH_TOKENS {
+    uuid user_id PK "you, filled in by the database"
     text token PK
-    uuid user_id FK
-    text platform
+    text platform "ios or android"
+    timestamptz updated_at "stamped by the database"
   }
 ```
 
@@ -380,25 +384,25 @@ erDiagram
 | Table | In charge of |
 |---|---|
 | **PROFILES** | One row per student: name, photo, home campus, when they confirmed they're 18+ (no birthdate), and who can message them (`dm_privacy`: friends only by default, or everyone; only you can change yours). Its `id` is the same as their sign-in id, which links the login to the profile. A database trigger creates it at sign-up. Two people who blocked each other can't read each other's profile, so each looks "not found" to the other; in game rosters and chats their profile comes back empty and the app shows "Hidden player". |
-| **GAMES** | One row per posted game: who hosts, sport, place, start time, length, player limits and status. |
+| **GAMES** | One row per posted game: who hosts, sport, place, start time (at most 14 days ahead), length, how many players (2 to 30) and status. A trigger on `GAME_PLAYERS` (`sync_game_status`) keeps the status `confirmed` once half the spots are joined (rounded up, at least 2) and `open` below that, whichever way players joined or left; cancelled, full and completed games are left alone. Migration: `*_game_rules.sql`; tests: `supabase/tests/game_rules.test.sql`. |
 | **GAME_PLAYERS** | Who is in which game: one row per person per game, with their status (joined, waitlisted, left). Counting the `joined` rows gives the spots filled. |
 | **LOCATIONS** | The fixed list of campus spots (Panther Field, Rec Center…), their photos and their coordinates. Games pick one instead of typing an address; the Map tab uses the coordinates to drop a pin per game (see [ADR 0004](./adr/0004-map-tab.md)). |
 | **SPORTS** | The list of sports the app offers. |
 | **PROFILE_SPORTS** | Which sports each student plays and at what level, from onboarding. Used to set Discover's defaults. |
-| **NOTIFICATIONS** | Each student's in-app notification list, and which ones they've read. |
+| **NOTIFICATIONS** | Each student's in-app notification list, and which ones they've read. Only the database writes it, through two triggers (W8-04): `notify_player_change` on `GAME_PLAYERS` tells the host when someone joins (`player-joined`) or leaves (`player-left-late`), and a waitlisted player when they get a spot (`waitlist-opened`); `notify_game_status` on `GAMES` tells every joined and waitlisted player when the game is cancelled (`game-cancelled`), and every joined player the first time it's confirmed (`game-confirmed`). Nobody is told about their own action, and a block's removal from a game doesn't tell the host (blocks stay invisible). Students can read only their own and change only `read_at`. Texts never include a time, since the database doesn't know the reader's timezone. Migration: `*_notifications.sql`; tests: `supabase/tests/notifications.test.sql`. |
 | **CONVERSATIONS** | One row per chat: a direct chat between two people, or one game's group chat. A game's chat is created with the game. Only members can see it. |
 | **CONVERSATION_MEMBERS** | Who is in each chat, and when they last read it (messages after `last_read_at` are unread). A game's chat members are its `joined` players, kept in sync by the database: joining or being promoted from the waitlist adds you, leaving removes you. Members can only change their own read time. |
 | **MESSAGES** | Chat messages, 1 to 1000 characters. Only a chat's members can read and send them, as themselves; nobody can edit or delete them. In a direct chat, messages between people who blocked each other are hidden both ways. In a game's group chat they still show (everyone needs the plan), but without the sender's name or photo. |
 | **FRIENDSHIPS** | Friend requests and friends: one row per pair of people, `pending` until the person asked accepts. Only the two of them can see it, only the person asked can accept, and either can delete it (decline, cancel or remove a friend). One row per pair whichever way round, so a second request in the other direction changes nothing. Requests are sent only through `send_friend_request`, which quietly saves nothing between people who blocked each other (and looks exactly like a sent request, so nobody learns they were blocked). Blocking someone deletes any request or friendship between you. |
 | **BLOCKS** | Who blocked whom. Blocks are invisible to the person blocked. Games between the two are hidden both ways, neither can join the other's games, and blocking takes each of them out of the other's upcoming games (the spot goes to the waitlist, like a leave). Their profiles are hidden from each other. You can see who you blocked (through `get_blocked_players`), never who blocked you. |
 | **REPORTS** | Reports of players, games and messages for the team to review in the Supabase dashboard. The app can send reports but can't read any, not even your own. Required by the App Store. |
-| **PUSH_TOKENS** | Each phone's address for push notifications. One student can have several phones. |
+| **PUSH_TOKENS** | Each phone's address for push notifications, saved by the app (`savePushToken`) and read by `send-push` (W8-18). One student can have several phones; a phone belongs to one account at a time, so when a new account saves a token, the old account's row for it is removed. Students can only see and change their own. |
 
-**The only way to add games and players:** `GAMES` and `GAME_PLAYERS` have no insert policy, so the app can't add rows itself. It calls these database functions (RPCs) instead. Each one uses the signed-in user (`auth.uid()`), never a user id sent by the app. Migration: `supabase/migrations/*_game_rpcs.sql`; tests: `supabase/tests/game_rpcs.test.sql`.
+**The only way to add or change games and players:** `GAMES` and `GAME_PLAYERS` have no insert policy, and `GAMES` has no update or delete policy either (hosts could edit their game's row directly until W8-05), so the app can't write rows itself. It calls these database functions (RPCs) instead. Each one uses the signed-in user (`auth.uid()`), never a user id sent by the app. Migration: `supabase/migrations/*_game_rpcs.sql`; tests: `supabase/tests/game_rpcs.test.sql`.
 
 | Function | Takes | Returns | What it does |
 |---|---|---|---|
-| **`create_game`** | sport, location id, start time, duration (60/90/120), max players, skill level, notes | the new game's id | Posts the game and adds the host as `joined`, in one step. Rejects a start time in the past. Empty notes become null. |
+| **`create_game`** | sport, location id, start time, duration (60/90/120), max players, skill level, notes | the new game's id | Posts the game and adds the host as `joined`, in one step. Rejects a start time in the past or more than 14 days ahead, and a player count outside 2 to 30. Empty notes become null. |
 | **`join_game`** | game id | `joined` or `waitlisted` | Locks the game, counts `joined` players, then joins or waitlists you (see section 6). Joining twice returns your current place. Someone who left rejoins at the back of the line. Rejects cancelled and already-started games. A game between blocked users answers "Game not found", so nobody learns they were blocked. |
 | **`leave_game`** | game id | nothing | Marks you `left`. If you had a spot, the earliest waitlisted player gets it (`private.promote_from_waitlist`, shared with the block trigger). |
 | **`cancel_game`** | game id | nothing | Host only: sets the game to `cancelled`. Anyone else gets an error. |
@@ -461,10 +465,10 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
   [*] --> Open: host posts game
-  Open --> Confirmed: players reach min_players
+  Open --> Confirmed: joined reach half the spots
   Confirmed --> Full: players reach max_players
   Full --> Confirmed: someone leaves
-  Confirmed --> Open: drops below min_players
+  Confirmed --> Open: drops below half
   Open --> Cancelled: host cancels
   Confirmed --> Cancelled: host cancels
   Full --> Cancelled: host cancels
@@ -480,12 +484,12 @@ stateDiagram-v2
 | Status | For players |
 |---|---|
 | **Open** | Posted, but it still needs more players before it's on. |
-| **Confirmed** | Enough players (`min_players`) have joined, so it's happening. |
+| **Confirmed** | At least half the spots are filled (rounded up, at least 2), so it's happening. |
 | **Full** | Every spot is taken. New joiners go on the waitlist. |
 | **Cancelled** | It's off, either because the host cancelled or not enough people joined in time. Everyone who joined gets notified. |
 | **Completed** | The game time is over. Post-game steps like rating the host happen after this. |
 
-The database functions (`join_game`, `leave_game`, `cancel_game`) change the status, never the app directly. How a game moves to Completed, or gets cancelled at the cutoff, isn't decided yet.
+The database changes the status, never the app directly: `cancel_game` sets Cancelled, and the `sync_game_status` trigger moves a game between Open and Confirmed whenever its players change. Nothing sets Full yet (the waitlist works from the joined count). How a game moves to Completed, or gets cancelled at the cutoff, isn't decided yet.
 
 ---
 
