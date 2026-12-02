@@ -1,0 +1,116 @@
+// Edit profile, opened from "Edit profile" on Profile and from the profile card in Settings.
+// Shows the current photo (from Google or Apple) and lets the player change their display name.
+// Uploading a new photo is a later ticket. After saving it goes back; Profile and Settings reload on focus.
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { DISPLAY_NAME_REQUIRED, getProfile, updateProfile } from '@/api/profile';
+import type { Profile } from '@/api/types';
+import { ButtonFilled } from '@/components/button-filled';
+import { ButtonOutline } from '@/components/button-outline';
+import { Field } from '@/components/field';
+import { InitialsAvatar } from '@/components/initials-avatar';
+import { initials } from '@/lib/initials';
+import { colors, space, typography } from '@/theme';
+
+const NAME_MAX_LENGTH = 50;
+
+export default function EditProfileScreen() {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    // Ignore the answer if the screen closed while it was on its way.
+    let active = true;
+    getProfile().then(
+      (value) => { if (active) setProfile(value); },
+      () => { if (active) setFailed(true); },
+    );
+    return () => { active = false; };
+  }, [attempt]);
+
+  return (
+    <ScrollView automaticallyAdjustKeyboardInsets style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {failed ? (
+        <>
+          <Text role="alert" style={styles.message}>Couldn’t load your profile.</Text>
+          <ButtonOutline label="Try again" onPress={() => { setFailed(false); setAttempt((value) => value + 1); }} />
+        </>
+      ) : profile === null ? (
+        <ActivityIndicator accessibilityLabel="Loading profile" color={colors.icon.active} />
+      ) : (
+        <EditForm profile={profile} />
+      )}
+    </ScrollView>
+  );
+}
+
+// The form, shown once the profile has loaded so the name field starts with the current name.
+function EditForm({ profile }: { profile: Profile }) {
+  const [name, setName] = useState(profile.fullName);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  // Stops a second tap from saving twice while the first save is on its way.
+  const saving = useRef(false);
+
+  const trimmed = name.trim();
+  const unchanged = trimmed === profile.fullName;
+
+  const save = async () => {
+    if (saving.current || unchanged) return;
+    if (!trimmed) {
+      setError(DISPLAY_NAME_REQUIRED);
+      return;
+    }
+    saving.current = true;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await updateProfile({ fullName: trimmed });
+      Keyboard.dismiss();
+      router.back();
+    } catch {
+      setError('Couldn’t save your profile. Try again.');
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.form}>
+      <View style={styles.photo}>
+        <InitialsAvatar initials={initials(trimmed || profile.fullName) || '?'} imageUrl={profile.avatarUrl} size="large" />
+        <Text style={styles.caption}>Your photo comes from your Google or Apple account.</Text>
+      </View>
+      <View style={styles.field}>
+        <Field
+          label="Display name"
+          required
+          value={name}
+          maxLength={NAME_MAX_LENGTH}
+          autoCapitalize="words"
+          autoCorrect={false}
+          error={error ?? (trimmed ? undefined : DISPLAY_NAME_REQUIRED)}
+          onChangeText={(text) => {
+            setName(text);
+            setError(undefined);
+          }}
+        />
+      </View>
+      <ButtonFilled label={busy ? 'Saving…' : 'Save'} disabled={busy || !trimmed || unchanged} onPress={() => void save()} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg.screen },
+  content: { padding: space[20], gap: space[16] },
+  message: { ...typography['Body/Regular'], color: colors.text.muted },
+  form: { gap: space[20] },
+  photo: { alignItems: 'center', gap: space[12] },
+  caption: { ...typography.Caption, color: colors.text.muted, textAlign: 'center' },
+  field: { flexDirection: 'row' },
+});
