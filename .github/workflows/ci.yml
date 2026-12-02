@@ -30,7 +30,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  # Runs pgTAP and the delete-account integration test against one disposable Supabase stack.
+  # Runs pgTAP and the delete-account and join-race integration tests against one disposable Supabase stack.
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -62,7 +62,7 @@ jobs:
           cd "$RUNNER_TEMP/pantherplay-supabase"
           supabase db query --read-only "select 'storage.objects'::regclass"
           supabase test db
-      - name: Run delete-account Edge integration test
+      - name: Run delete-account and join-race integration tests
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
           cd "$RUNNER_TEMP/pantherplay-supabase"
@@ -78,6 +78,11 @@ jobs:
           deno check --frozen index.ts delete-account.integration.test.ts
           deno test --frozen --allow-env=SUPABASE_URL,SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY \
             --allow-net=127.0.0.1:54321 delete-account.integration.test.ts
+          # W8-46: two players joining the last spot at once (join_game's row lock).
+          cd ../../tests/integration
+          deno check --frozen join-race.integration.test.ts
+          deno test --frozen --allow-env=SUPABASE_URL,SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY \
+            --allow-net=127.0.0.1:54321 join-race.integration.test.ts
 
   # Type-checks the send-push Edge Function and runs its tests. Edge Functions run on Deno, not Node,
   # so this is separate from the app job. Runs inside the function's folder so Deno finds its deno.json.
