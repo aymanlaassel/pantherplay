@@ -43,9 +43,10 @@ select throws_ok($$ select public.open_direct_conversation('ffffffff-0000-0000-0
 set local role authenticated;
 
 -- A GAME GETS ITS CHAT: Ana posts a game for 2 players
+-- (at Soccer Field 2: the seed has a game at the first spot then, and spots can't be double-booked, W8-33)
 select pg_temp.sign_in(1);
 select set_config('test.game',
-  public.create_game('soccer', (select id from public.locations limit 1), now() + interval '1 day', 60, 2, 'beginner')::text, true);
+  public.create_game('soccer', (select id from public.locations where name = 'Soccer Field 2'), now() + interval '1 day', 60, 2, 'beginner')::text, true);
 -- Looked up as the owner, so this checks the chat exists whether or not Ana can see it.
 reset role;
 select set_config('test.chat',

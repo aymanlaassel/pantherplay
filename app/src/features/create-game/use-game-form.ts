@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { createGame } from '@/api/games';
 
 import { CAMPUSES, DURATIONS, MIN_PLAYERS, SKILLS } from './options';
+import { postErrorText } from './post-error';
 import { summarize } from './summarize';
 import { toNewGame } from './to-new-game';
 import { validateGame, type GameErrors, type GameForm } from './validate';
@@ -43,7 +44,8 @@ export function useGameForm() {
   const [start] = useState(form);
   const [attempted, setAttempted] = useState(false);
   const [posting, setPosting] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // Why the last post failed, or null if it didn't.
+  const [failure, setFailure] = useState<string | null>(null);
 
   const set = <K extends keyof GameForm>(key: K, value: GameForm[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -58,13 +60,13 @@ export function useGameForm() {
     setAttempted(true);
     if (keys.length) return 'invalid';
     setPosting(true);
-    setFailed(false);
+    setFailure(null);
     try {
       const id = await createGame(toNewGame(form));
       router.replace(`/game/${id}`);
       return 'posted';
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure(postErrorText(error));
       return 'failed';
     } finally {
       setPosting(false);
@@ -72,7 +74,7 @@ export function useGameForm() {
   };
 
   const summary = missing.length ? `Still needed: ${missing.join(', ')}` : summarize(form);
-  const status = failed ? "Couldn't post your game. Try again." : summary;
+  const status = failure ?? summary;
   const isDirty = (Object.keys(form) as (keyof GameForm)[]).some((key) => !same(form[key], start[key]));
 
   return { form, set, errors: shown, status, isDirty, posting, submit };
