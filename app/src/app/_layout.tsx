@@ -112,6 +112,7 @@ export default function RootLayout() {
           <Stack.Screen name="settings/delete-account" options={{headerShown: false}} />
           <Stack.Screen name="settings/blocked" options={{headerShown: false}} />
           <Stack.Screen name="game/create" options={{presentation: 'fullScreenModal', headerShown: false}} />
+          <Stack.Screen name="game/edit/[id]" options={{presentation: 'fullScreenModal', headerShown: false}} />
           <Stack.Protected guard={__DEV__} redirectTo="/">
             <Stack.Screen name="theme-preview" />
             <Stack.Screen name="dev/components" />

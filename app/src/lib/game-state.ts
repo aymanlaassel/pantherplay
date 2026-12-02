@@ -20,3 +20,8 @@ export function gameState(game: Game, now: Date = new Date()): GameState {
   if (game.status === 'confirmed') return 'confirmed';
   return spotsLeft <= ALMOST_FULL_SPOTS ? 'almost-full' : 'open';
 }
+
+// The host can edit until the game is cancelled or has started, the same rule update_game checks (W8-35).
+export function canEditGame(game: Game, now: Date = new Date()): boolean {
+  return game.isHost && game.status !== 'cancelled' && game.status !== 'completed' && new Date(game.startsAt) > now;
+}

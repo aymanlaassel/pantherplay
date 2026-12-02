@@ -18,7 +18,7 @@ import { PlayersRow } from '@/features/game-detail/players-row';
 import { shareGame } from '@/features/game-detail/share-game';
 import { useGame } from '@/features/game-detail/use-game';
 import { useGameActions } from '@/features/game-detail/use-game-actions';
-import { gameState } from '@/lib/game-state';
+import { canEditGame, gameState } from '@/lib/game-state';
 import { colors, space, typography } from '@/theme';
 
 const CANCELLATION_RULE = 'Leaving less than 2 hours before the start counts as a late cancel.';
@@ -71,7 +71,12 @@ export default function GameDetailScreen() {
       <HeaderButtons onBack={goBack} onMore={hasMore ? () => setMoreOpen(true) : undefined} onShare={share} />
       <ActionBar game={game} answer={answer} busy={busy} failed={failed} onJoin={join} onLeave={leave} onCancel={cancel} />
       {game.isHost ? (
-        <HostOptions visible={moreOpen && canCancel} onCancelGame={cancel} onClose={() => setMoreOpen(false)} />
+        <HostOptions
+          visible={moreOpen && canCancel}
+          onEditGame={canEditGame(game) ? () => router.push(`/game/edit/${game.id}`) : undefined}
+          onCancelGame={cancel}
+          onClose={() => setMoreOpen(false)}
+        />
       ) : (
         <ReportSheet
           visible={moreOpen}

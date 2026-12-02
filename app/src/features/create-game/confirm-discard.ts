@@ -1,8 +1,6 @@
 import { confirmDestructive } from '@/lib/confirm';
 
-export function confirmDiscard(onDiscard: () => void) {
-  confirmDestructive(
-    { title: 'Discard this game?', message: 'Your changes will be lost.', keepLabel: 'Keep editing', confirmLabel: 'Discard' },
-    onDiscard,
-  );
+// Create game asks "Discard this game?"; Edit game asks about the changes, since the game itself stays.
+export function confirmDiscard(title: string, onDiscard: () => void) {
+  confirmDestructive({ title, message: 'Your changes will be lost.', keepLabel: 'Keep editing', confirmLabel: 'Discard' }, onDiscard);
 }

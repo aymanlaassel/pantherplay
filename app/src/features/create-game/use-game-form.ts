@@ -15,7 +15,7 @@ function nextHour(): Date {
   return date;
 }
 
-const initial = (): GameForm => ({
+const blankForm = (): GameForm => ({
   sport: null,
   startsAt: nextHour(),
   durationMinutes: DURATIONS[0].minutes,
@@ -39,7 +39,16 @@ const STATUS_NAME: Record<keyof GameErrors, string> = {
 // Empty-by-default fields stay quiet until the first Post press.
 const QUIET: (keyof GameErrors)[] = ['sport', 'location'];
 
-export function useGameForm() {
+// What the button does with a valid form, and what to say if that fails. Edit game saves instead (W8-36).
+export type GameFormSave = { save: (form: GameForm) => Promise<void>; errorText: (error: unknown) => string };
+
+// Create game: posts the game and opens its page.
+const postGame: GameFormSave = {
+  save: async (form) => router.replace(`/game/${await createGame(toNewGame(form))}`),
+  errorText: postErrorText,
+};
+
+export function useGameForm(initial: () => GameForm = blankForm, { save, errorText }: GameFormSave = postGame) {
   const [form, setForm] = useState(initial);
   const [start] = useState(form);
   const [attempted, setAttempted] = useState(false);
@@ -55,18 +64,17 @@ export function useGameForm() {
   const shown: GameErrors = attempted ? errors : { ...errors, ...Object.fromEntries(QUIET.map((k) => [k, undefined])) };
   const missing = keys.map((key) => STATUS_NAME[key]);
 
-  // Posts the game and opens its page; says why it stopped if it did.
+  // Saves the form; says why it stopped if it did.
   const submit = async (): Promise<'invalid' | 'failed' | 'posted'> => {
     setAttempted(true);
     if (keys.length) return 'invalid';
     setPosting(true);
     setFailure(null);
     try {
-      const id = await createGame(toNewGame(form));
-      router.replace(`/game/${id}`);
+      await save(form);
       return 'posted';
     } catch (error) {
-      setFailure(postErrorText(error));
+      setFailure(errorText(error));
       return 'failed';
     } finally {
       setPosting(false);

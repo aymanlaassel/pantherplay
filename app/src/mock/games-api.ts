@@ -2,6 +2,7 @@
 // about the database. In a test: jest.mock('@/api/games', () => require('@/mock/games-api'));
 import { delay } from '@/api/delay';
 import { SPORTS } from '@/api/sports';
+import type { GameChanges } from '@/api/games';
 import type { Game, GameRecord, JoinResult, NewGame } from '@/api/types';
 import type { Campus } from '@/components/campus-toggle';
 import { myPlace } from '@/api/my-place';
@@ -108,4 +109,20 @@ export async function createGame(input: NewGame): Promise<string> {
   });
   notifyMockChange();
   return id;
+}
+
+// Plays the part of update_game: host only, not cancelled, and not below the players already joined.
+// No started check: mock games are at fixed times today, so screen tests would lose them at night.
+export async function updateGame(id: string, changes: GameChanges): Promise<void> {
+  await delay();
+  const record = find(id);
+  if (record.host.id !== ME.id) throw new Error('Only the host can edit this game');
+  if (record.status === 'cancelled') throw new Error('Game is cancelled');
+  const joined = withCounts(record).spotsFilled;
+  if (changes.maxPlayers < joined) throw new Error(`Max players can't be below the ${joined} players already joined`);
+  const location = LOCATIONS.find((l) => l.id === changes.locationId);
+  if (!location) throw new Error('Unknown location');
+  const { locationId, ...rest } = changes;
+  Object.assign(record, { ...rest, location, notes: rest.notes.trim() || null });
+  notifyMockChange();
 }

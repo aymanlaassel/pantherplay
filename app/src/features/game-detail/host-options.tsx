@@ -6,7 +6,8 @@ import { ButtonOutline } from '@/components/button-outline';
 import { confirmDestructive } from '@/lib/confirm';
 import { colors, typography } from '@/theme';
 
-type HostOptionsProps = { visible: boolean; onCancelGame: () => void; onClose: () => void };
+// onEditGame is left out once the game can't be edited (it has started).
+type HostOptionsProps = { visible: boolean; onEditGame?: () => void; onCancelGame: () => void; onClose: () => void };
 
 // Also used by the host's Cancel game button in the action bar.
 export const CONFIRM_CANCEL = {
@@ -16,7 +17,7 @@ export const CONFIRM_CANCEL = {
   confirmLabel: 'Cancel game',
 };
 
-export function HostOptions({ visible, onCancelGame, onClose }: HostOptionsProps) {
+export function HostOptions({ visible, onEditGame, onCancelGame, onClose }: HostOptionsProps) {
   const askToCancel = () =>
     confirmDestructive(CONFIRM_CANCEL, () => {
       onClose();
@@ -26,6 +27,17 @@ export function HostOptions({ visible, onCancelGame, onClose }: HostOptionsProps
   return (
     <BottomSheet visible={visible} closeLabel="Close host options" onClose={onClose}>
       <Text style={styles.title}>Host options</Text>
+      {onEditGame ? (
+        <Pressable
+          onPress={() => {
+            onClose();
+            onEditGame();
+          }}
+          accessibilityRole="button"
+          style={[styles.row, styles.edit]}>
+          <Text style={styles.option}>Edit game</Text>
+        </Pressable>
+      ) : null}
       <Pressable onPress={askToCancel} accessibilityRole="button" style={styles.row}>
         <Text style={styles.danger}>Cancel game</Text>
       </Pressable>
@@ -37,5 +49,8 @@ export function HostOptions({ visible, onCancelGame, onClose }: HostOptionsProps
 const styles = StyleSheet.create({
   title: { ...typography.Price, color: colors.text.primary },
   row: { minHeight: 48, justifyContent: 'center', borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border.default },
+  // The Cancel game row below draws the line between the two.
+  edit: { borderBottomWidth: 0 },
+  option: { ...typography['Body/Medium'], color: colors.text.primary },
   danger: { ...typography['Body/Medium'], color: colors.text.error },
 });
