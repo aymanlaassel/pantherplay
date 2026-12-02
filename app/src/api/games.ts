@@ -128,3 +128,22 @@ export async function createGame(input: NewGame): Promise<string> {
   if (typeof data !== 'string') throw new Error('Unexpected answer from create_game');
   return data;
 }
+
+// What a host can change on their game (W8-35). The sport stays: players joined for it.
+export type GameChanges = Omit<NewGame, 'sport'>;
+
+// Host only: update_game checks that, plus create_game's rules (14 days, 2-30 players, sport fits
+// the spot, spot free) and that max players isn't below the joined count. A new time or spot
+// notifies the players from the database.
+export async function updateGame(id: string, changes: GameChanges): Promise<void> {
+  const { error } = await supabase.rpc('update_game', {
+    p_game_id: id,
+    p_location_id: changes.locationId,
+    p_starts_at: changes.startsAt,
+    p_duration_minutes: changes.durationMinutes,
+    p_max_players: changes.maxPlayers,
+    p_skill_level: changes.skillLevel,
+    p_notes: changes.notes,
+  });
+  if (error) throw new Error(error.message);
+}
