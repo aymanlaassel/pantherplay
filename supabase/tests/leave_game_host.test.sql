@@ -35,7 +35,7 @@ set local role authenticated;
 -- Ana posts a 2-player game (she takes one spot), Ben takes the other and Cam is waitlisted.
 select pg_temp.sign_in(1);
 select set_config('test.game',
-  public.create_game('soccer', (select id from public.locations limit 1), now() + interval '1 day', 60, 2, 'beginner')::text,
+  public.create_game('soccer', (select id from public.locations where name = 'Soccer Field 2'), now() + interval '1 day', 60, 2, 'beginner')::text,
   true);
 select pg_temp.sign_in(2); select public.join_game(current_setting('test.game')::uuid);
 select pg_temp.sign_in(3); select public.join_game(current_setting('test.game')::uuid);
