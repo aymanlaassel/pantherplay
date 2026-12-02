@@ -261,6 +261,8 @@ erDiagram
   GAMES ||--o{ GAME_PLAYERS : "has"
   LOCATIONS ||--o{ GAMES : "is played at"
   SPORTS ||--o{ GAMES : "is a"
+  LOCATIONS ||--o{ LOCATION_SPORTS : "is for"
+  SPORTS ||--o{ LOCATION_SPORTS : "is played at"
   PROFILES ||--o{ PROFILE_SPORTS : "plays"
   SPORTS ||--o{ PROFILE_SPORTS : "played by"
   PROFILES ||--o{ NOTIFICATIONS : "receives"
@@ -313,6 +315,10 @@ erDiagram
   SPORTS {
     text code PK "soccer, basketball…"
     text name
+  }
+  LOCATION_SPORTS {
+    uuid location_id PK "with sport: which sports a spot is for"
+    text sport PK
   }
   PROFILE_SPORTS {
     uuid user_id PK
@@ -388,6 +394,7 @@ erDiagram
 | **GAME_PLAYERS** | Who is in which game: one row per person per game, with their status (joined, waitlisted, left). Counting the `joined` rows gives the spots filled. |
 | **LOCATIONS** | The fixed list of campus spots (Panther Field, Rec Center…), their photos and their coordinates. Games pick one instead of typing an address; the Map tab uses the coordinates to drop a pin per game (see [ADR 0004](./adr/0004-map-tab.md)). |
 | **SPORTS** | The list of sports the app offers. |
+| **LOCATION_SPORTS** | Which sports each spot is for, one row per pair (the tennis and pickleball courts have two rows). Filled for the 12 campus spots from their names, read-only to the app. Create game lists only the spots for the chosen sport (`getLocations(campus, sport)`), and `create_game` refuses a sport the spot isn't for (W8-34). Migration: `*_location_sports.sql`; tests: `supabase/tests/location_sports.test.sql`. |
 | **PROFILE_SPORTS** | Which sports each student plays and at what level, from onboarding. Used to set Discover's defaults. |
 | **NOTIFICATIONS** | Each student's in-app notification list, and which ones they've read. Only the database writes it, through two triggers (W8-04): `notify_player_change` on `GAME_PLAYERS` tells the host when someone joins (`player-joined`) or leaves (`player-left-late`), and a waitlisted player when they get a spot (`waitlist-opened`); `notify_game_status` on `GAMES` tells every joined and waitlisted player when the game is cancelled (`game-cancelled`), and every joined player the first time it's confirmed (`game-confirmed`). Nobody is told about their own action, and a block's removal from a game doesn't tell the host (blocks stay invisible). Students can read only their own and change only `read_at`. Texts never include a time, since the database doesn't know the reader's timezone. Migration: `*_notifications.sql`; tests: `supabase/tests/notifications.test.sql`. |
 | **CONVERSATIONS** | One row per chat: a direct chat between two people, or one game's group chat. A game's chat is created with the game. Only members can see it. |
@@ -402,7 +409,7 @@ erDiagram
 
 | Function | Takes | Returns | What it does |
 |---|---|---|---|
-| **`create_game`** | sport, location id, start time, duration (60/90/120), max players, skill level, notes | the new game's id | Posts the game and adds the host as `joined`, in one step. Rejects a start time in the past or more than 14 days ahead, and a player count outside 2 to 30. Rejects a time that overlaps another game at the same spot with "That spot is already booked then" (W8-33, `private.check_spot_free`, which locks the spot first so two posts can't both get in); back-to-back games are fine and cancelled games don't count. Create game shows that message. Empty notes become null. |
+| **`create_game`** | sport, location id, start time, duration (60/90/120), max players, skill level, notes | the new game's id | Posts the game and adds the host as `joined`, in one step. Rejects a start time in the past or more than 14 days ahead, and a player count outside 2 to 30. Rejects a sport the spot isn't for with "That spot isn't for that sport" (W8-34, `private.check_sport_fits_spot`). Rejects a time that overlaps another game at the same spot with "That spot is already booked then" (W8-33, `private.check_spot_free`, which locks the spot first so two posts can't both get in); back-to-back games are fine and cancelled games don't count. Create game shows that message. Empty notes become null. |
 | **`join_game`** | game id | `joined` or `waitlisted` | Locks the game, counts `joined` players, then joins or waitlists you (see section 6). Joining twice returns your current place. Someone who left rejoins at the back of the line. Rejects cancelled and already-started games. A game between blocked users answers "Game not found", so nobody learns they were blocked. |
 | **`leave_game`** | game id | nothing | Marks you `left`. If you had a spot, the earliest waitlisted player gets it (`private.promote_from_waitlist`, shared with the block trigger). |
 | **`cancel_game`** | game id | nothing | Host only: sets the game to `cancelled`. Anyone else gets an error. |
