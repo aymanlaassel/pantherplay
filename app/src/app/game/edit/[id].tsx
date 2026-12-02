@@ -27,7 +27,10 @@ export default function EditGameScreen() {
   // Game detail loads the game again when it's back in view, so it shows the new details.
   const save = async (form: GameForm) => {
     const { sport, ...changes } = toNewGame(form);
-    await updateGame(id, changes);
+    // The form's Date drops the microseconds Postgres keeps, so an untouched time goes back exactly as
+    // it came. Otherwise the database sees a new time and tells players the host changed it.
+    const sameTime = form.startsAt.getTime() === new Date(game.startsAt).getTime();
+    await updateGame(id, sameTime ? { ...changes, startsAt: game.startsAt } : changes);
     goBack();
   };
 

@@ -14,10 +14,33 @@ jest.mock('@react-native-community/datetimepicker', () => ({
   default: () => null,
   DateTimePickerAndroid: { open: jest.fn() },
 }));
+// Screens are in view while mounted, like the plain useEffect mock, but a test can also blur them and
+// bring them back into view, as leaving for Edit game and coming back does.
+type MockFocusEffect = () => void | (() => void);
+const mockFocusedEffects = new Set<{ blur: () => void; focus: () => void }>();
+const blurScreens = () => act(async () => mockFocusedEffects.forEach((e) => e.blur()));
+const focusScreens = () => act(async () => mockFocusedEffects.forEach((e) => e.focus()));
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: jest.fn(),
-  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
+  useFocusEffect: (effect: MockFocusEffect) =>
+    require('react').useEffect(() => {
+      let cleanup = effect();
+      const entry = {
+        blur: () => {
+          cleanup?.();
+          cleanup = undefined;
+        },
+        focus: () => {
+          cleanup = effect();
+        },
+      };
+      mockFocusedEffects.add(entry);
+      return () => {
+        mockFocusedEffects.delete(entry);
+        cleanup?.();
+      };
+    }, [effect]),
 }));
 jest.mock('@/api/delay', () => ({ delay: () => Promise.resolve() }));
 jest.mock('@/api/games', () => require('@/mock/games-api'));
@@ -107,6 +130,33 @@ describe('the edit screen', () => {
 
     await screen.unmount();
     await openDetail();
+    expect(await screen.findByText('Advanced - Free')).toBeTruthy();
+    expect(screen.getByText('7 of 11 spots filled')).toBeTruthy();
+    expect(screen.getByText('Bring water')).toBeTruthy();
+  });
+
+  test('Save changes with the time untouched sends back the exact start time, so players are not told it changed', async () => {
+    // Postgres keeps microseconds, a JS Date only milliseconds.
+    const startsAt = tomorrow().replace(/\.(\d{3})Z$/, '.$1456+00:00');
+    hostGame1().startsAt = startsAt;
+    jest.spyOn(api, 'updateGame');
+    await openEdit();
+    await fireEvent.changeText(screen.getByLabelText('Notes'), 'Bring water');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+    expect(api.updateGame).toHaveBeenCalledWith('1', expect.objectContaining({ startsAt, notes: 'Bring water' }));
+  });
+
+  test('Game detail left open behind Edit game shows the new details when it is back in view', async () => {
+    const record = hostGame1();
+    await openDetail();
+    expect(await screen.findByText('Beginner - Free')).toBeTruthy();
+
+    await blurScreens();
+    // Changed straight in the mock data: no Realtime players event, only coming back into view reloads.
+    Object.assign(record, { skillLevel: 'advanced', maxPlayers: 11, notes: 'Bring water' });
+    expect(screen.getByText('Beginner - Free')).toBeTruthy();
+
+    await focusScreens();
     expect(await screen.findByText('Advanced - Free')).toBeTruthy();
     expect(screen.getByText('7 of 11 spots filled')).toBeTruthy();
     expect(screen.getByText('Bring water')).toBeTruthy();

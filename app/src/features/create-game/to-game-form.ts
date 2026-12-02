@@ -1,3 +1,4 @@
+// Turns a loaded game back into Create game form values, so Edit game opens filled in.
 import type { Game } from '@/api/types';
 import { SKILL_LEVEL_LABEL } from '@/components/badge-level';
 
