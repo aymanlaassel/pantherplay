@@ -1,10 +1,16 @@
 // Figma: Action bar (104:304). The sticky bottom button; its label and look follow the game state.
+// Leave asks first in a bottom sheet; the host gets Cancel game instead, since a host can't leave.
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Game, JoinResult } from '@/api/types';
+import { BottomSheet } from '@/components/bottom-sheet';
+import { ButtonFilled } from '@/components/button-filled';
 import { ButtonJoin } from '@/components/button-join';
 import { ButtonOutline } from '@/components/button-outline';
+import { CONFIRM_CANCEL } from '@/features/game-detail/host-options';
+import { confirmDestructive } from '@/lib/confirm';
 import { gameState, type GameState } from '@/lib/game-state';
 import { ordinal } from '@/lib/ordinal';
 import { colors, space, typography } from '@/theme';
@@ -28,10 +34,12 @@ type ActionBarProps = {
   failed: boolean;
   onJoin: () => void;
   onLeave: () => void;
+  onCancel: () => void;
 };
 
-export function ActionBar({ game, answer, busy, failed, onJoin, onLeave }: ActionBarProps) {
+export function ActionBar({ game, answer, busy, failed, onJoin, onLeave, onCancel }: ActionBarProps) {
   const insets = useSafeAreaInsets();
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
   const state = gameState(game);
   const cancelled = state === 'cancelled';
   const inGame = game.myStatus !== null;
@@ -50,12 +58,27 @@ export function ActionBar({ game, answer, busy, failed, onJoin, onLeave }: Actio
           {ANSWER_LABEL[place]}
         </Text>
       ) : null}
-      {inGame || cancelled ? (
-        <ButtonOutline label={label} disabled={cancelled || busy} onPress={onLeave} />
+      {game.isHost && !cancelled ? (
+        <ButtonOutline label="Cancel game" disabled={busy} onPress={() => confirmDestructive(CONFIRM_CANCEL, onCancel)} />
+      ) : inGame || cancelled ? (
+        <ButtonOutline label={label} disabled={cancelled || busy} onPress={() => setConfirmingLeave(true)} />
       ) : (
         <ButtonJoin label={label} disabled={busy} onPress={onJoin} />
       )}
       {position ? <Text style={styles.position}>{`${ordinal(position)} on the waitlist`}</Text> : null}
+      <BottomSheet visible={confirmingLeave} closeLabel="Close leave confirmation" onClose={() => setConfirmingLeave(false)}>
+        <Text style={styles.title}>Leave this game?</Text>
+        <Text style={styles.body}>{"You can join again later if there's still room."}</Text>
+        <ButtonFilled
+          label="Leave"
+          disabled={busy}
+          onPress={() => {
+            setConfirmingLeave(false);
+            onLeave();
+          }}
+        />
+        <ButtonOutline label="Cancel" onPress={() => setConfirmingLeave(false)} />
+      </BottomSheet>
     </View>
   );
 }
@@ -70,5 +93,7 @@ const styles = StyleSheet.create({
   },
   note: { ...typography['Body/Strong'], color: colors.text.success, textAlign: 'center' },
   error: { color: colors.text.error },
+  title: { ...typography.Price, color: colors.text.primary },
+  body: { ...typography['Body/Regular'], color: colors.text.muted },
   position: { ...typography['Body/Regular'], color: colors.text.muted, textAlign: 'center' },
 });

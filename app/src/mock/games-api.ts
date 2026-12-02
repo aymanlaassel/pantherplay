@@ -69,9 +69,12 @@ export async function joinGame(id: string): Promise<JoinResult> {
   return status;
 }
 
+// Plays the part of leave_game: the host can't leave, they cancel instead.
 export async function leaveGame(id: string): Promise<void> {
   await delay();
-  const mine = find(id).players.find((p) => p.profile.id === ME.id);
+  const record = find(id);
+  if (record.host.id === ME.id) throw new Error("The host can't leave their own game. Cancel it instead.");
+  const mine = record.players.find((p) => p.profile.id === ME.id);
   if (mine) mine.status = 'left';
   notifyMockChange();
 }

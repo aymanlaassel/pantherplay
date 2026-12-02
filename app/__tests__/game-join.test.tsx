@@ -75,6 +75,7 @@ describe('Join and Leave', () => {
     expect(screen.getByText('Leave game')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Leave game'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
     expect(screen.queryByText('Waitlisted')).toBeNull();
     expect(screen.getByText('Join waitlist')).toBeTruthy();
   });
@@ -82,6 +83,7 @@ describe('Join and Leave', () => {
   test('leaving a joined game brings Join back', async () => {
     await open('2');
     await fireEvent.press(screen.getByText('Leave game'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
     expect(screen.getByText('Join game')).toBeTruthy();
     expect(screen.getByText('8 of 10 spots filled')).toBeTruthy();
   });

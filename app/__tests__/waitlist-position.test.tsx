@@ -81,7 +81,7 @@ describe('Game detail', () => {
 describe('Action bar', () => {
   test('after being moved off the waitlist, an old "Waitlisted" answer no longer shows', async () => {
     const game = { ...(await getGame('2'))!, myStatus: 'joined' as const, waitlistPosition: null };
-    await render(<ActionBar game={game} answer="waitlisted" busy={false} failed={false} onJoin={jest.fn()} onLeave={jest.fn()} />);
+    await render(<ActionBar game={game} answer="waitlisted" busy={false} failed={false} onJoin={jest.fn()} onLeave={jest.fn()} onCancel={jest.fn()} />);
     expect(screen.queryByText('Waitlisted')).toBeNull();
     expect(screen.queryByText(/on the waitlist/)).toBeNull();
     expect(screen.getByText('Leave game')).toBeTruthy();
@@ -89,7 +89,7 @@ describe('Action bar', () => {
 
   test('the answer from tapping Join still shows while it matches the game', async () => {
     const game = { ...(await getGame('2'))!, myStatus: 'joined' as const, waitlistPosition: null };
-    await render(<ActionBar game={game} answer="joined" busy={false} failed={false} onJoin={jest.fn()} onLeave={jest.fn()} />);
+    await render(<ActionBar game={game} answer="joined" busy={false} failed={false} onJoin={jest.fn()} onLeave={jest.fn()} onCancel={jest.fn()} />);
     expect(screen.getByText('Joined')).toBeTruthy();
   });
 });

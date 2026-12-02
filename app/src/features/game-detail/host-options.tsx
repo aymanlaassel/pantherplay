@@ -8,7 +8,8 @@ import { colors, typography } from '@/theme';
 
 type HostOptionsProps = { visible: boolean; onCancelGame: () => void; onClose: () => void };
 
-const CONFIRM_CANCEL = {
+// Also used by the host's Cancel game button in the action bar.
+export const CONFIRM_CANCEL = {
   title: 'Cancel this game?',
   message: "Everyone who joined will see it's cancelled. This can't be undone.",
   keepLabel: 'Keep game',

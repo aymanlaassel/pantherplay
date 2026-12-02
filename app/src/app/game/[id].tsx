@@ -59,7 +59,7 @@ export default function GameDetailScreen() {
         {game.notes ? <HostNotes notes={game.notes} /> : null}
         <CancellationCard rule={CANCELLATION_RULE} />
       </ScrollView>
-      <ActionBar game={game} answer={answer} busy={busy} failed={failed} onJoin={join} onLeave={leave} />
+      <ActionBar game={game} answer={answer} busy={busy} failed={failed} onJoin={join} onLeave={leave} onCancel={cancel} />
       {game.isHost ? (
         <HostOptions visible={moreOpen && canCancel} onCancelGame={cancel} onClose={() => setMoreOpen(false)} />
       ) : (
