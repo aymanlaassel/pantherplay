@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Chip } from '@/components/chip';
@@ -17,7 +18,14 @@ type GameDetailsProps = {
 };
 
 export function GameDetails({ form, errors, set }: GameDetailsProps) {
-  const locations = useLocations(form.campus);
+  // Only the spots for the chosen sport (W8-34); every spot until a sport is picked.
+  const locations = useLocations(form.campus, form.sport);
+
+  // A picked spot that isn't for the new sport is cleared, so you can't post tennis on a basketball court.
+  const pickedId = form.location?.id;
+  useEffect(() => {
+    if (pickedId && Array.isArray(locations) && !locations.some((l) => l.id === pickedId)) set('location', null);
+  }, [locations, pickedId, set]);
 
   return (
     <View style={styles.section}>

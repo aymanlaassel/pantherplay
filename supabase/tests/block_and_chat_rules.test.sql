@@ -60,9 +60,10 @@ set local role authenticated;
 
 -- GAMES BEFORE THE BLOCK
 -- "ana": Ana hosts, 2 spots. Ben joins, Cam and Dee are waitlisted.
+-- (at Soccer Field 2: the seed has a game at the first spot then, and spots can't be double-booked, W8-33)
 select pg_temp.sign_in(1);
 select set_config('test.ana',
-  public.create_game('soccer', (select id from public.locations limit 1), now() + interval '1 day', 60, 2, 'beginner')::text, true);
+  public.create_game('soccer', (select id from public.locations where name = 'Soccer Field 2'), now() + interval '1 day', 60, 2, 'beginner')::text, true);
 select pg_temp.sign_in(2);
 select public.join_game(pg_temp.game('ana'));
 select pg_temp.sign_in(3);
@@ -72,13 +73,13 @@ select public.join_game(pg_temp.game('ana'));
 -- "ben": Ben hosts, Ana joins.
 select pg_temp.sign_in(2);
 select set_config('test.ben',
-  public.create_game('soccer', (select id from public.locations limit 1), now() + interval '2 days', 60, 10, 'beginner')::text, true);
+  public.create_game('soccer', (select id from public.locations where name = 'Soccer Field 2'), now() + interval '2 days', 60, 10, 'beginner')::text, true);
 select pg_temp.sign_in(1);
 select public.join_game(pg_temp.game('ben'));
 -- "cam": Cam hosts, Ana and Ben both join.
 select pg_temp.sign_in(3);
 select set_config('test.cam',
-  public.create_game('soccer', (select id from public.locations limit 1), now() + interval '3 days', 60, 10, 'beginner')::text, true);
+  public.create_game('soccer', (select id from public.locations where name = 'Soccer Field 2'), now() + interval '3 days', 60, 10, 'beginner')::text, true);
 select pg_temp.sign_in(1);
 select public.join_game(pg_temp.game('cam'));
 select pg_temp.sign_in(2);

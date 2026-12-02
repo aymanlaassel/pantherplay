@@ -60,8 +60,9 @@ select throws_ok(
   'A duration other than 60/90/120 is rejected');
 
 -- Keep the new game's id in a setting so later statements can use it.
+-- (at Soccer Field 2: the first spot already has a game then, and spots can't be double-booked, W8-33)
 select set_config('test.game',
-  public.create_game('soccer', (select id from public.locations limit 1), now() + interval '1 day', 60, 2, 'beginner', '')::text,
+  public.create_game('soccer', (select id from public.locations where name = 'Soccer Field 2'), now() + interval '1 day', 60, 2, 'beginner', '')::text,
   true);
 
 select is(

@@ -261,6 +261,8 @@ erDiagram
   GAMES ||--o{ GAME_PLAYERS : "has"
   LOCATIONS ||--o{ GAMES : "is played at"
   SPORTS ||--o{ GAMES : "is a"
+  LOCATIONS ||--o{ LOCATION_SPORTS : "is for"
+  SPORTS ||--o{ LOCATION_SPORTS : "is played at"
   PROFILES ||--o{ PROFILE_SPORTS : "plays"
   SPORTS ||--o{ PROFILE_SPORTS : "played by"
   PROFILES ||--o{ NOTIFICATIONS : "receives"
@@ -313,6 +315,10 @@ erDiagram
   SPORTS {
     text code PK "soccer, basketball…"
     text name
+  }
+  LOCATION_SPORTS {
+    uuid location_id PK "with sport: which sports a spot is for"
+    text sport PK
   }
   PROFILE_SPORTS {
     uuid user_id PK
@@ -384,12 +390,13 @@ erDiagram
 | Table | In charge of |
 |---|---|
 | **PROFILES** | One row per student: name, photo, home campus, when they confirmed they're 18+ (no birthdate), and who can message them (`dm_privacy`: friends only by default, or everyone; only you can change yours). Its `id` is the same as their sign-in id, which links the login to the profile. A database trigger creates it at sign-up. Two people who blocked each other can't read each other's profile, so each looks "not found" to the other; in game rosters and chats their profile comes back empty and the app shows "Hidden player". |
-| **GAMES** | One row per posted game: who hosts, sport, place, start time (at most 14 days ahead), length, how many players (2 to 30) and status. A trigger on `GAME_PLAYERS` (`sync_game_status`) keeps the status `confirmed` once half the spots are joined (rounded up, at least 2) and `open` below that, whichever way players joined or left; cancelled, full and completed games are left alone. Migration: `*_game_rules.sql`; tests: `supabase/tests/game_rules.test.sql`. |
+| **GAMES** | One row per posted game: who hosts, sport, place, start time (at most 14 days ahead), length, how many players (2 to 30) and status. A trigger on `GAME_PLAYERS` (`sync_game_status`) keeps the status `confirmed` once half the spots are joined (rounded up, at least 2) and `open` below that, whichever way players joined or left; cancelled, full and completed games are left alone. Migration: `*_game_rules.sql`; tests: `supabase/tests/game_rules.test.sql`. Two games that aren't cancelled can't overlap at the same spot (W8-33): migration `*_no_double_booking.sql`; tests: `supabase/tests/no_double_booking.test.sql`. |
 | **GAME_PLAYERS** | Who is in which game: one row per person per game, with their status (joined, waitlisted, left). Counting the `joined` rows gives the spots filled. |
 | **LOCATIONS** | The fixed list of campus spots (Panther Field, Rec Center…), their photos and their coordinates. Games pick one instead of typing an address; the Map tab uses the coordinates to drop a pin per game (see [ADR 0004](./adr/0004-map-tab.md)). |
 | **SPORTS** | The list of sports the app offers. |
+| **LOCATION_SPORTS** | Which sports each spot is for, one row per pair (the tennis and pickleball courts have two rows). Filled for the 12 campus spots from their names, read-only to the app. Create game lists only the spots for the chosen sport (`getLocations(campus, sport)`), and `create_game` refuses a sport the spot isn't for (W8-34). Migration: `*_location_sports.sql`; tests: `supabase/tests/location_sports.test.sql`. |
 | **PROFILE_SPORTS** | Which sports each student plays and at what level, from onboarding. Used to set Discover's defaults. |
-| **NOTIFICATIONS** | Each student's in-app notification list, and which ones they've read. Only the database writes it, through two triggers (W8-04): `notify_player_change` on `GAME_PLAYERS` tells the host when someone joins (`player-joined`) or leaves (`player-left-late`), and a waitlisted player when they get a spot (`waitlist-opened`); `notify_game_status` on `GAMES` tells every joined and waitlisted player when the game is cancelled (`game-cancelled`), and every joined player the first time it's confirmed (`game-confirmed`). Nobody is told about their own action, and a block's removal from a game doesn't tell the host (blocks stay invisible). Students can read only their own and change only `read_at`. Texts never include a time, since the database doesn't know the reader's timezone. Migration: `*_notifications.sql`; tests: `supabase/tests/notifications.test.sql`. |
+| **NOTIFICATIONS** | Each student's in-app notification list, and which ones they've read. Only the database writes it, through triggers. A third trigger, `notify_game_changed` on `GAMES` (W8-35), tells every joined and waitlisted player except the host when the game's time or spot changes (`game-changed`); other edits don't notify. The first two (W8-04): `notify_player_change` on `GAME_PLAYERS` tells the host when someone joins (`player-joined`) or leaves (`player-left-late`), and a waitlisted player when they get a spot (`waitlist-opened`); `notify_game_status` on `GAMES` tells every joined and waitlisted player when the game is cancelled (`game-cancelled`), and every joined player the first time it's confirmed (`game-confirmed`). Nobody is told about their own action, and a block's removal from a game doesn't tell the host (blocks stay invisible). Students can read only their own and change only `read_at`. Texts never include a time, since the database doesn't know the reader's timezone. Migration: `*_notifications.sql`; tests: `supabase/tests/notifications.test.sql`. |
 | **CONVERSATIONS** | One row per chat: a direct chat between two people, or one game's group chat. A game's chat is created with the game. Only members can see it. |
 | **CONVERSATION_MEMBERS** | Who is in each chat, and when they last read it (messages after `last_read_at` are unread). A game's chat members are its `joined` players, kept in sync by the database: joining or being promoted from the waitlist adds you, leaving removes you. Members can only change their own read time. |
 | **MESSAGES** | Chat messages, 1 to 1000 characters. Only a chat's members can read and send them, as themselves; nobody can edit or delete them. In a direct chat, messages between people who blocked each other are hidden both ways. In a game's group chat they still show (everyone needs the plan), but without the sender's name or photo. |
@@ -402,10 +409,11 @@ erDiagram
 
 | Function | Takes | Returns | What it does |
 |---|---|---|---|
-| **`create_game`** | sport, location id, start time, duration (60/90/120), max players, skill level, notes | the new game's id | Posts the game and adds the host as `joined`, in one step. Rejects a start time in the past or more than 14 days ahead, and a player count outside 2 to 30. Empty notes become null. |
+| **`create_game`** | sport, location id, start time, duration (60/90/120), max players, skill level, notes | the new game's id | Posts the game and adds the host as `joined`, in one step. Rejects a start time in the past or more than 14 days ahead, and a player count outside 2 to 30. Rejects a sport the spot isn't for with "That spot isn't for that sport" (W8-34, `private.check_sport_fits_spot`). Rejects a time that overlaps another game at the same spot with "That spot is already booked then" (W8-33, `private.check_spot_free`, which locks the spot first so two posts can't both get in); back-to-back games are fine and cancelled games don't count. Create game shows that message. Empty notes become null. |
 | **`join_game`** | game id | `joined` or `waitlisted` | Locks the game, counts `joined` players, then joins or waitlists you (see section 6). Joining twice returns your current place. Someone who left rejoins at the back of the line. Rejects cancelled and already-started games. A game between blocked users answers "Game not found", so nobody learns they were blocked. |
 | **`leave_game`** | game id | nothing | Marks you `left`. If you had a spot, the earliest waitlisted player gets it (`private.promote_from_waitlist`, shared with the block trigger). The host is refused ("The host can't leave their own game. Cancel it instead."), so a game is never left without a host (W8-32, `*_leave_game_refuses_host.sql`). |
 | **`cancel_game`** | game id | nothing | Host only: sets the game to `cancelled`. Anyone else gets an error. |
+| **`update_game`** | game id, location id, start time, duration, max players, skill level, notes | nothing | Host only (W8-35): changes those fields, with the same rules and messages as `create_game` (14 days, 2 to 30 players, sport fits the spot, spot free; the game doesn't clash with its own old time). The sport can't change. Max players can't go below the players already joined; raising it moves the waitlist up. Cancelled and started games can't be edited. A new time or spot sends `game-changed` (see NOTIFICATIONS). The app calls it through `updateGame` in `src/api/games.ts`; the edit screen is W8-36. Migration: `*_update_game.sql`; tests: `supabase/tests/update_game.test.sql`. |
 | **`open_direct_conversation`** | player id | the chat's id | Returns your direct chat with that player, creating it the first time; both of you get the same one. Rejects yourself, and answers "Player not found" for someone blocked either way, or when starting a new chat with someone who takes messages from friends only and isn't your friend. Chats you already have always open. Migration: `*_chat.sql`, changed in `*_block_and_chat_rules.sql`. |
 | **`find_player_by_username`** | exact username | profile ID, handle, name and avatar | Applies profile RLS, excludes the caller and requires a claimed username to search. Uses the unique username index. |
 | **`send_friend_request`** | player id | nothing | Sends a pending request. Already asked, blocked either way, or no such player: saves nothing and answers the same, so nobody learns they were blocked. The only way to send a request. Migration: `*_block_and_chat_rules.sql`. |

@@ -40,8 +40,10 @@ create function pg_temp.status_of(name text) returns text language sql security 
   select status::text from public.games where id = pg_temp.game(name)
 $$;
 -- Posts a game as whoever is signed in, starting in `ahead`, with `players` spots.
+-- At Soccer Field 2, where the seed has no games; each test game gets its own time, since a
+-- spot can't be double-booked (W8-33).
 create function pg_temp.post(ahead interval, players int) returns uuid language sql as $$
-  select public.create_game('soccer', (select id from public.locations limit 1), now() + ahead, 60, players, 'beginner')
+  select public.create_game('soccer', (select id from public.locations where name = 'Soccer Field 2'), now() + ahead, 60, players, 'beginner')
 $$;
 
 set local role authenticated;
@@ -66,7 +68,7 @@ select throws_ok(
   'P0001', 'Players must be between 2 and 30',
   'A game with 31 players is rejected');
 select lives_ok($$ select pg_temp.post(interval '1 day', 2) $$, 'A game with 2 players is accepted');
-select lives_ok($$ select pg_temp.post(interval '1 day', 30) $$, 'A game with 30 players is accepted');
+select lives_ok($$ select pg_temp.post(interval '1 day 2 hours', 30) $$, 'A game with 30 players is accepted');
 
 -- The table refuses it too, even without create_game (here as the owner, past RLS).
 reset role;
@@ -115,7 +117,7 @@ select is(pg_temp.status_of('ten'), 'confirmed', 'Rejoining above the threshold 
 
 -- A 3-player game needs 2 (half of 3 rounded up).
 select pg_temp.sign_in(1);
-select set_config('test.three', pg_temp.post(interval '2 days', 3)::text, true);
+select set_config('test.three', pg_temp.post(interval '2 days 2 hours', 3)::text, true);
 select is(pg_temp.status_of('three'), 'open', 'A new 3-player game is open (1 of 3)');
 select pg_temp.sign_in(2); select public.join_game(pg_temp.game('three'));
 select is(pg_temp.status_of('three'), 'confirmed', 'A 3-player game is confirmed at 2');
