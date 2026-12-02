@@ -1,15 +1,18 @@
-# Runs on every pull request. A red check means something below failed; open it to see which step.
+# Runs on every pull request and again on main after each merge. A red check means something below failed; open it to see which step.
 name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # A push has no PR number, so each merge gets its own group (its commit) and is never cancelled.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   app:
