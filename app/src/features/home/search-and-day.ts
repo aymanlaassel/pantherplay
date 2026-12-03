@@ -1,9 +1,10 @@
 // Discover's search box and day chips (W8-41). They narrow the list on the phone, after the
 // filter modal's sport, time and level (applyFilters in ./filters.ts); there's no server-side search.
 import type { Game } from '@/api/types';
+import { MAX_DAYS_AHEAD } from '@/features/create-game/options';
 
-// How many day chips there are: today and the next 6 days.
-export const DAYS = 7;
+// How many day chips there are: today and every day a game can be posted for, so each game has a chip.
+export const DAYS = MAX_DAYS_AHEAD + 1;
 
 // The start (midnight, device timezone) of the day `offset` days from `now`: 0 is today.
 export function dayStart(offset: number, now: Date = new Date()): Date {

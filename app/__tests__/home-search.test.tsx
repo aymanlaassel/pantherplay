@@ -1,11 +1,11 @@
 // W8-41: Discover's search box and day chips filter the games, and combine with the filter modal.
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { getGames } from '@/api/games';
 import type { Game, GameRecord } from '@/api/types';
 import DiscoverScreen from '@/app/(tabs)/index';
 import { applyFilters, EMPTY_FILTERS } from '@/features/home/filters';
-import { applySearchAndDay, dayStart, matchesSearch, startsOnDay } from '@/features/home/search-and-day';
+import { applySearchAndDay, DAYS, dayStart, matchesSearch, startsOnDay } from '@/features/home/search-and-day';
 import { mockGames } from '@/mock/games';
 
 jest.mock('expo-router', () => ({
@@ -133,14 +133,52 @@ describe('on the Discover screen', () => {
     await render(<DiscoverScreen />);
     await screen.findByText('Hosted by Maya T.');
     await fireEvent.changeText(screen.getByLabelText('Search games'), 'cricket');
-    expect(screen.getByText('No games match your search.')).toBeTruthy();
+    expect(screen.getByText('No games match your search on this day.')).toBeTruthy();
   });
 
   test('a day with no games says so', async () => {
     await render(<DiscoverScreen />);
     await screen.findByText('Hosted by Maya T.');
     const days = screen.getAllByText(/^[A-Za-z]{3} \d{1,2}$/);
-    await fireEvent.press(days[days.length - 1]);  // 6 days out: no games
+    await fireEvent.press(days[days.length - 1]);  // 14 days out: no games
     expect(screen.getByText('No games on this day. Be the first to post one.')).toBeTruthy();
+  });
+
+  test('a game posted as far ahead as allowed has a chip', async () => {
+    jest.mocked(getGames).mockResolvedValue([{ ...byId('3'), id: 'far', startsAt: at7pm(DAYS - 1) }]);
+    await render(<DiscoverScreen />);
+    const days = screen.getAllByText(/^[A-Za-z]{3} \d{1,2}$/);
+    expect(days).toHaveLength(14);
+    await fireEvent.press(days[days.length - 1]);
+    expect(await screen.findByText('Hosted by Jordan P.')).toBeTruthy();
+  });
+
+  test('the filter modal counts only the games the search and day leave', async () => {
+    await render(<DiscoverScreen />);
+    await screen.findByText('Hosted by Maya T.');
+    await fireEvent.changeText(screen.getByLabelText('Search games'), 'maya');
+    await fireEvent.press(screen.getByRole('button', { name: /filter/i }));
+    expect(screen.getByText('Show 1 game')).toBeTruthy();
+  });
+
+  test('a picked day stays the same date when midnight passes', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 2, 23, 50), doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate'] });
+    try {
+      jest.mocked(getGames).mockResolvedValue([
+        { ...byId('1'), id: 'thu', startsAt: new Date(2026, 11, 3, 19).toISOString() },
+        { ...byId('2'), id: 'fri', startsAt: new Date(2026, 11, 4, 19).toISOString() },
+      ]);
+      await render(<DiscoverScreen />);
+      await fireEvent.press(screen.getAllByText(/^[A-Za-z]{3} \d{1,2}$/)[1]);  // Fri 4
+      expect(screen.getByText('Hosted by Maya T.')).toBeTruthy();
+
+      await act(async () => { jest.advanceTimersByTime(15 * 60_000); });
+      expect(screen.getByText('Hosted by Maya T.')).toBeTruthy();
+      expect(screen.queryByText('Hosted by Alex R.')).toBeNull();
+      // Friday is now the first chip after Today.
+      expect(screen.getAllByText(/^[A-Za-z]{3} \d{1,2}$/)[0]).toHaveTextContent(/ 4$/);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

@@ -8,29 +8,30 @@ import { colors, space, typography } from '@/theme';
 
 import { DAYS, dayStart } from './search-and-day';
 
-function dayLabel(offset: number): string {
+function dayLabel(offset: number, today: Date): string {
   if (offset === 0) return 'Today';
-  const date = dayStart(offset);
+  const date = dayStart(offset, today);
   return `${date.toLocaleDateString(undefined, { weekday: 'short' })} ${date.getDate()}`;
 }
 
 type DateChipsProps = {
+  today: Date;  // from useToday, the same one the filter uses
   selected: number;  // days from today: 0 is Today
   onSelect: (offset: number) => void;
 };
 
-export function DateChips({ selected, onSelect }: DateChipsProps) {
+export function DateChips({ today, selected, onSelect }: DateChipsProps) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {Array.from({ length: DAYS }, (_, offset) =>
         offset === selected ? (
           <Pressable key={offset} accessibilityRole="button" accessibilityState={{ selected: true }}>
             <SplitBorder backgroundColor={colors.bg.surface} style={styles.selected}>
-              <Text style={styles.label}>{dayLabel(offset)}</Text>
+              <Text style={styles.label}>{dayLabel(offset, today)}</Text>
             </SplitBorder>
           </Pressable>
         ) : (
-          <Chip key={offset} label={dayLabel(offset)} selected={false} onPress={() => onSelect(offset)} />
+          <Chip key={offset} label={dayLabel(offset, today)} selected={false} onPress={() => onSelect(offset)} />
         ),
       )}
     </ScrollView>
