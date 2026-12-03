@@ -6,6 +6,7 @@ import type { GameChanges } from '@/api/games';
 import type { Game, GameRecord, JoinResult, NewGame } from '@/api/types';
 import type { Campus } from '@/components/campus-toggle';
 import { myPlace } from '@/api/my-place';
+import { endsAt } from '@/lib/format-time';
 
 import { mockGames } from './games';
 import { LOCATIONS } from './locations';
@@ -20,7 +21,9 @@ export const notifyMockChange = () => listeners.forEach((listener) => listener()
 
 function listen(onChange: () => void): () => void {
   listeners.add(onChange);
-  return () => listeners.delete(onChange);
+  return () => {
+    listeners.delete(onChange);
+  };
 }
 
 export const onGamesChange = listen;
@@ -41,11 +44,21 @@ function find(id: string): GameRecord {
   return record;
 }
 
-export async function getGames(campus: Campus): Promise<Game[]> {
+// Midnight at the start of today, on this computer's clock.
+function startOfToday(): Date {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today;
+}
+
+// Like the real getGames, games that have ended are left out. Mock games are at fixed times today, so
+// `now` defaults to the start of today: otherwise screen tests would lose them later in the day. A test
+// that passes its own `now` gets the real filter.
+export async function getGames(campus: Campus, now: Date = startOfToday()): Promise<Game[]> {
   await delay();
   return mockGames()
-    // No time filter: mock games are at fixed times today, so screen tests would lose them at night.
     .filter((g) => g.location.campus === campus && g.status !== 'cancelled' && g.status !== 'completed')
+    .filter((g) => new Date(endsAt(g.startsAt, g.durationMinutes)) > now)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .map(withCounts);
 }
