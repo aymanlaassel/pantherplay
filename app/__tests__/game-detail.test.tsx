@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert, Share } from 'react-native';
 
 import { getGame } from '@/api/games';
 import GameDetailScreen from '@/app/game/[id]';
@@ -12,6 +13,7 @@ import { mockGames, resetMockGames } from '@/mock/games';
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: jest.fn(),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
 jest.mock('@/api/delay', () => ({ delay: () => Promise.resolve() }));
 jest.mock('@/api/games', () => require('@/mock/games-api'));
@@ -116,4 +118,59 @@ test('a host with one game reads "Hosted 1 game"', async () => {
   await open('2');
   expect(screen.getByText('Hosted by Maya T.')).toBeTruthy();
   expect(screen.getByText('Hosted 1 game')).toBeTruthy();
+});
+
+describe('header buttons', () => {
+  let share: jest.SpyInstance;
+  beforeEach(() => {
+    share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  // Walks up from a button to the screen root. A button inside the ScrollView would scroll away with the page.
+  const insideScrollView = (element: ReturnType<typeof screen.getByText>) => {
+    let node = element.parent;
+    while (node) {
+      if (node.type === 'RCTScrollView') return true;
+      node = node.parent;
+    }
+    return false;
+  };
+
+  test('Back, More and Share float above the page instead of scrolling with it', async () => {
+    await open('2');
+    for (const label of ['Back', 'More', 'Share']) expect(insideScrollView(screen.getByLabelText(label))).toBe(false);
+    // The page content itself is still in the ScrollView, so the check above can tell the two apart.
+    expect(insideScrollView(screen.getByText('Cancellation'))).toBe(true);
+  });
+
+  test("Share opens the share sheet with the game's sport, time, spot and an app link", async () => {
+    await open('1');
+    await fireEvent.press(screen.getByLabelText('Share'));
+    expect(share).toHaveBeenCalledTimes(1);
+    const { message } = share.mock.calls[0][0];
+    const day = new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    expect(message).toMatch(new RegExp(`^Soccer on PantherPlay\\n${day}, 7:00\\sPM - 8:00\\sPM\\n.+ - (MMC|BBC)\\npantherplay://game/1$`));
+    expect(message).not.toContain('Today');
+    const game = mockGames().find((g) => g.id === '1')!;
+    expect(message).toContain(`${game.location.name} - ${game.location.campus}`);
+  });
+
+  test('a share sheet that fails to open shows a message instead of crashing', async () => {
+    share.mockRejectedValueOnce(new Error('no share sheet'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await open('1');
+    await fireEvent.press(screen.getByLabelText('Share'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith("Couldn't open sharing", 'Please try again.'));
+    expect(screen.getByText('Soccer')).toBeTruthy();
+  });
+
+  test('closing the share sheet without sharing shows nothing', async () => {
+    share.mockResolvedValueOnce({ action: 'dismissedAction', activityType: undefined });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await open('1');
+    await fireEvent.press(screen.getByLabelText('Share'));
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(alert).not.toHaveBeenCalled();
+  });
 });

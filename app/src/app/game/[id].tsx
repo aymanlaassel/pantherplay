@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,11 +13,12 @@ import { HostOptions } from '@/features/game-detail/host-options';
 import { ReportSheet } from '@/features/safety/report-sheet';
 import { HostNotes } from '@/features/game-detail/host-notes';
 import { HostRow } from '@/features/game-detail/host-row';
-import { PhotoHeader } from '@/features/game-detail/photo-header';
+import { HeaderButtons, PhotoHeader } from '@/features/game-detail/photo-header';
 import { PlayersRow } from '@/features/game-detail/players-row';
+import { shareGame } from '@/features/game-detail/share-game';
 import { useGame } from '@/features/game-detail/use-game';
 import { useGameActions } from '@/features/game-detail/use-game-actions';
-import { gameState } from '@/lib/game-state';
+import { canEditGame, gameState } from '@/lib/game-state';
 import { colors, space, typography } from '@/theme';
 
 const CANCELLATION_RULE = 'Leaving less than 2 hours before the start counts as a late cancel.';
@@ -31,6 +32,8 @@ export default function GameDetailScreen() {
   const { game, status, retry, refresh } = useGame(id);
   const { busy, failed, answer, join, leave, cancel } = useGameActions(id, refresh);
   const [moreOpen, setMoreOpen] = useState(false);
+  // A ref, not state, so a fast double tap can't open two share sheets before a re-render.
+  const sharing = useRef(false);
 
   if (status === 'loading') return <DetailMessage onBack={goBack} />;
   if (status === 'error') return <DetailMessage message="Couldn't load this game." onBack={goBack} onRetry={retry} />;
@@ -41,11 +44,17 @@ export default function GameDetailScreen() {
   const canCancel = game.isHost && state !== 'cancelled';
   // One More button: the host gets host options, everyone else Report and Block.
   const hasMore = canCancel || !game.isHost;
+  const share = async () => {
+    if (sharing.current) return;
+    sharing.current = true;
+    await shareGame(game);
+    sharing.current = false;
+  };
 
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + space[16] }]}>
-        <PhotoHeader location={game.location} onBack={goBack} onMore={hasMore ? () => setMoreOpen(true) : undefined} />
+        <PhotoHeader location={game.location} />
         <View style={styles.titleRow}>
           <Text style={styles.title}>{game.sport.name}</Text>
           {state === 'open' ? null : <BadgeStatus status={state} />}
@@ -59,9 +68,15 @@ export default function GameDetailScreen() {
         {game.notes ? <HostNotes notes={game.notes} /> : null}
         <CancellationCard rule={CANCELLATION_RULE} />
       </ScrollView>
-      <ActionBar game={game} answer={answer} busy={busy} failed={failed} onJoin={join} onLeave={leave} />
+      <HeaderButtons onBack={goBack} onMore={hasMore ? () => setMoreOpen(true) : undefined} onShare={share} />
+      <ActionBar game={game} answer={answer} busy={busy} failed={failed} onJoin={join} onLeave={leave} onCancel={cancel} />
       {game.isHost ? (
-        <HostOptions visible={moreOpen && canCancel} onCancelGame={cancel} onClose={() => setMoreOpen(false)} />
+        <HostOptions
+          visible={moreOpen && canCancel}
+          onEditGame={canEditGame(game) ? () => router.push(`/game/edit/${game.id}`) : undefined}
+          onCancelGame={cancel}
+          onClose={() => setMoreOpen(false)}
+        />
       ) : (
         <ReportSheet
           visible={moreOpen}

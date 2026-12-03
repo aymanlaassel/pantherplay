@@ -1,6 +1,8 @@
 // Loads one game and tracks whether it is loading, ready, missing or failed.
-// Loads again live whenever someone joins or leaves it (Realtime).
-import { useEffect, useState } from 'react';
+// Loads again live whenever someone joins or leaves it (Realtime), and each time the screen is back
+// in view, so a change made on another screen (like Edit game) shows up.
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 import { getGame, onGamePlayersChange } from '@/api/games';
 import type { Game } from '@/api/types';
@@ -17,21 +19,23 @@ export function useGame(id: string) {
   const [result, setResult] = useState<Result>({ key: '', game: null, failed: false });
   const key = `${id}:${attempt}`;
 
-  useEffect(() => {
-    // Ignore the answer if the screen closed or a retry started while it was on its way.
-    let current = true;
-    const load = () =>
-      getGame(id).then(
-        (game) => current && setResult({ key, game, failed: false }),
-        () => current && setResult(keepOrFail(key)),
-      );
-    void load();
-    const stop = onGamePlayersChange(id, load);
-    return () => {
-      current = false;
-      stop();
-    };
-  }, [id, key]);
+  useFocusEffect(
+    useCallback(() => {
+      // Ignore the answer if the screen closed, lost focus or a retry started while it was on its way.
+      let current = true;
+      const load = () =>
+        getGame(id).then(
+          (game) => current && setResult({ key, game, failed: false }),
+          () => current && setResult(keepOrFail(key)),
+        );
+      void load();
+      const stop = onGamePlayersChange(id, load);
+      return () => {
+        current = false;
+        stop();
+      };
+    }, [id, key]),
+  );
 
   // After Join or Leave, fetch the game again so the screen shows what the server now says.
   const refresh = () =>

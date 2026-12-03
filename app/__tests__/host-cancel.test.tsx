@@ -10,6 +10,7 @@ import { ME } from '@/mock/people';
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: jest.fn(),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
 jest.mock('@/api/delay', () => ({ delay: () => Promise.resolve() }));
 jest.mock('@/api/games', () => require('@/mock/games-api'));
@@ -29,7 +30,8 @@ const hostGame1 = () => {
 const cancelAndAnswer = async (answer: 'Cancel game' | 'Keep game') => {
   const alert = jest.spyOn(Alert, 'alert');
   await fireEvent.press(screen.getByLabelText('More'));
-  await fireEvent.press(screen.getByRole('button', { name: 'Cancel game' }));
+  // The sheet's row; the action bar has its own Cancel game, which renders first.
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Cancel game' }).at(-1)!);
   expect(alert).toHaveBeenCalledWith('Cancel this game?', expect.any(String), expect.any(Array));
   await act(async () => alert.mock.calls[0][2]!.find((b) => b.text === answer)!.onPress?.());
   return alert;
@@ -71,7 +73,7 @@ test('Close shuts the sheet without asking', async () => {
   await open('1');
   await fireEvent.press(screen.getByLabelText('More'));
   await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
-  expect(screen.queryByRole('button', { name: 'Cancel game' })).toBeNull();
+  expect(screen.queryByText('Host options')).toBeNull();
   expect(alert).not.toHaveBeenCalled();
 });
 

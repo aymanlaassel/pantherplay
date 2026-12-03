@@ -15,9 +15,10 @@ type GameDetailsProps = {
   form: GameForm;
   errors: GameErrors;
   set: <K extends keyof GameForm>(key: K, value: GameForm[K]) => void;
+  sportLocked?: boolean;
 };
 
-export function GameDetails({ form, errors, set }: GameDetailsProps) {
+export function GameDetails({ form, errors, set, sportLocked = false }: GameDetailsProps) {
   // Only the spots for the chosen sport (W8-34); every spot until a sport is picked.
   const locations = useLocations(form.campus, form.sport);
 
@@ -31,7 +32,7 @@ export function GameDetails({ form, errors, set }: GameDetailsProps) {
     <View style={styles.section}>
       <SportPicker
         sport={form.sport}
-        onSport={(sport) => set('sport', sport)}
+        onSport={sportLocked ? undefined : (sport) => set('sport', sport)}
         error={errors.sport}
       />
       <WhenFields value={form.startsAt} onChange={(date) => set('startsAt', date)} error={errors.startsAt} />

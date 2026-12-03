@@ -78,11 +78,11 @@ test('the game card falls back to the placeholder', async () => {
 });
 
 test('the game detail header shows the spot photo', async () => {
-  await render(<PhotoHeader location={TENNIS} onBack={() => {}} />);
+  await render(<PhotoHeader location={TENNIS} />);
   expect(screen.getByTestId('game-photo').props.source).toBe(SPOT_PHOTOS['MMC/Tennis & Pickleball Courts']);
 });
 
 test('the game detail header falls back to the placeholder', async () => {
-  await render(<PhotoHeader location={UNKNOWN} onBack={() => {}} />);
+  await render(<PhotoHeader location={UNKNOWN} />);
   expect(screen.getByTestId('game-photo').props.source).toBe(PLACEHOLDER_PHOTO);
 });
