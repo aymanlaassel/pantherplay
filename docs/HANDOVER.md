@@ -149,7 +149,7 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 | **Supabase** organization and project | Database, Auth, Realtime, API keys, auth settings | Transfer the organization, or add PantherSoft as Owner. Saving auth settings needs Owner or Administrator. Production needs a **paid plan**: the free tier pauses inactive projects. |
 | **Google Cloud** project `PantherPlay` | The OAuth consent screen and OAuth client used for Google sign-in | Owned by a shared team Google account (not personal, not `@fiu.edu`). Add PantherSoft as project Owner, or hand over the shared account. |
 | **Apple Developer** program | App Store Connect, TestFlight, Sign in with Apple (service id and key) | Needed to publish on iOS. Sign in with Apple is built, but the Team capability and production credentials still need setup. See [`apple-sign-in-setup.md`](./apple-sign-in-setup.md). Who holds the membership is **(confirm with Felipe)**. |
-| **Expo / EAS** | Builds and over-the-air updates | The Expo stack uses EAS Build, but there is no `eas.json` yet and `app.json` still uses the starter name and slug `app`. Whether an Expo account exists is **(confirm with Felipe)**. |
+| **Expo / EAS** | Builds and over-the-air updates | The Expo stack uses EAS Build, but there is no `eas.json` yet; `app.json` uses the slug `pantherplay`. Whether an Expo account exists is **(confirm with Felipe)**. |
 | **GitHub** repository | Code, issues, PRs, CI (GitHub Actions) | Transfer the repo or add PantherSoft as admin. CI needs no secrets today. |
 | **Figma** file | Screen designs and the component library | Component names in the code match the Figma library. Transfer or share edit access. |
 | **Google Play Console** | Android publishing | Only if Android ships. Production Android builds also need a Google Maps API key ([ADR 0004](./adr/0004-map-tab.md)). **(confirm with Felipe)** |
@@ -195,4 +195,4 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 - [x] Push permission asked only after an explain-first screen (`(onboarding)/enable-notifications.tsx`).
 - [ ] A paid Supabase plan for production.
 - [ ] The Google sign-in launch checklist in [`google-sign-in-setup.md`](./google-sign-in-setup.md#before-launch): publish the consent screen, remove the `exp://**` and `exps://**` redirect URLs, set a real Site URL.
-- [ ] App name, slug, icon and bundle ids in `app/app.json` are still the Expo starter values, and there's no `eas.json`.
+- [ ] The app icon artwork in `app/app.json` is still the Expo starter, and there's no `eas.json`. (Name, slug and bundle ids are set: `PantherPlay`, `pantherplay`, `edu.fiu.pantherplay`.)
