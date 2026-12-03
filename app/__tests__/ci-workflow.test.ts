@@ -32,3 +32,13 @@ test('app, database and functions jobs all run on push (no job-level if)', () =>
   expect(jobs).not.toMatch(/^ {4}if:/m);
   expect(jobs).not.toMatch(/event_name|github\.event\.pull_request|'push'/);
 });
+
+test('app job bundles the iOS app (smoke test) after the tests', () => {
+  const app = block('jobs').match(/^ {2}app:\n((?: {4,}.*\n|\s*#.*\n|\n)*)/m)?.[1] ?? '';
+  const tests = app.indexOf('- run: npm test\n');
+  // Anchored at step indent so a commented-out step doesn't count.
+  const smoke = app.search(/^ {6}- run: npx expo export --platform ios --output-dir \S+/m);
+  expect(tests).toBeGreaterThan(-1);
+  expect(smoke).toBeGreaterThan(tests);
+  expect(app).not.toMatch(/continue-on-error/);
+});
