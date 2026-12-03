@@ -6,10 +6,9 @@ import { GameCard } from '@/features/home/game-card';
 import { PLACEHOLDER_PHOTO, SPOT_PHOTOS, spotPhoto } from '@/lib/spot-photos';
 import { mockGames, resetMockGames } from '@/mock/games';
 
-// The 12 spots seeded in supabase/migrations/20261107220845_reference_data.sql.
+// The seeded spots (supabase/migrations/20261107220845_reference_data.sql) that have a photo.
+// MMC Basketball Courts 1 and 2 don't have one yet.
 const SPOTS: Pick<Location, 'campus' | 'name'>[] = [
-  { campus: 'MMC', name: 'Basketball Court 1' },
-  { campus: 'MMC', name: 'Basketball Court 2' },
   { campus: 'MMC', name: 'Basketball Court 3' },
   { campus: 'MMC', name: 'Basketball Court 4' },
   { campus: 'MMC', name: 'Soccer & Flag Football Field' },
@@ -47,7 +46,7 @@ function gameAt(location: Location): Game {
   };
 }
 
-test('every spot has its own photo', () => {
+test('every spot with a photo has its own', () => {
   for (const spot of SPOTS) {
     expect(spotPhoto(spot)).not.toBe(PLACEHOLDER_PHOTO);
   }
@@ -63,6 +62,8 @@ test('the same name on the other campus is a different photo', () => {
 });
 
 test('a spot without a photo falls back to the placeholder', () => {
+  expect(spotPhoto({ campus: 'MMC', name: 'Basketball Court 1' })).toBe(PLACEHOLDER_PHOTO);
+  expect(spotPhoto({ campus: 'MMC', name: 'Basketball Court 2' })).toBe(PLACEHOLDER_PHOTO);
   expect(spotPhoto(UNKNOWN)).toBe(PLACEHOLDER_PHOTO);
 });
 
