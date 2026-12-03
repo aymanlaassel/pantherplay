@@ -521,7 +521,7 @@ flowchart LR
 |---|---|
 | **Your laptop / branch** | Your own copy of the code. A branch is a separate line of work, so you can't break `main` while you build. |
 | **Pull Request (PR)** | Asking to merge your branch into `main`. It's where teammates see your changes and comment. |
-| **CI checks** | Automatic checks on every PR: lint (style mistakes), typecheck (TypeScript errors), tests, and the SQL tests in `supabase/tests/` run against a fresh local database. Set up in `.github/workflows/ci.yml`. |
+| **CI checks** | Automatic checks on every PR, and again on `main` after each merge: lint (style mistakes), typecheck (TypeScript errors), tests, and the SQL tests in `supabase/tests/` run against a fresh local database. Set up in `.github/workflows/ci.yml`. |
 | **Review** | One teammate reads your code within 24 hours and approves it or asks for changes. |
 | **Merge to main** | Adding your change to `main`, the shared working version that everyone branches from. |
 | **EAS Build** | Expo's cloud service that turns the code into real iPhone and Android apps. |
