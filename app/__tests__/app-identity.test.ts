@@ -18,4 +18,6 @@ test('app.json sets the same bundle id on iOS and Android', () => {
 
 test('Android adaptive icon background is the brand navy', () => {
   expect(expo.android.adaptiveIcon.backgroundColor).toBe(primitives.navy[900]);
+  // Expo uses backgroundImage instead of the color when both are set.
+  expect(expo.android.adaptiveIcon.backgroundImage).toBeUndefined();
 });
