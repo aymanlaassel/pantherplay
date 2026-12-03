@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import { getProfile, updateProfile } from '@/api/profile';
@@ -64,4 +64,15 @@ test('a failed load shows Try again, which loads the profile again', async () =>
   expect(await screen.findByText('Couldn’t load your profile.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect((await screen.findByLabelText('Display name')).props.value).toBe('Maria Gonzalez');
+});
+
+test('leaving while it saves does not go back a second time', async () => {
+  let finish!: (profile: Profile) => void;
+  jest.mocked(updateProfile).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  const view = await render(<EditProfileScreen />);
+  await fireEvent.changeText(await screen.findByLabelText('Display name'), 'Maria G.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await view.unmount();
+  await act(async () => finish({ ...MARIA, fullName: 'Maria G.' }));
+  expect(router.back).not.toHaveBeenCalled();
 });

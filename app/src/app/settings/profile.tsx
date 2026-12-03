@@ -12,6 +12,7 @@ import { ButtonOutline } from '@/components/button-outline';
 import { Field } from '@/components/field';
 import { InitialsAvatar } from '@/components/initials-avatar';
 import { initials } from '@/lib/initials';
+import { useMounted } from '@/lib/use-mounted';
 import { colors, space, typography } from '@/theme';
 
 const NAME_MAX_LENGTH = 50;
@@ -54,6 +55,7 @@ function EditForm({ profile }: { profile: Profile }) {
   const [error, setError] = useState<string>();
   // Stops a second tap from saving twice while the first save is on its way.
   const saving = useRef(false);
+  const isMounted = useMounted();
 
   const trimmed = name.trim();
   const unchanged = trimmed === profile.fullName;
@@ -69,6 +71,8 @@ function EditForm({ profile }: { profile: Profile }) {
     setError(undefined);
     try {
       await updateProfile({ fullName: trimmed });
+      // They may have swiped back while it was saving.
+      if (!isMounted()) return;
       Keyboard.dismiss();
       router.back();
     } catch {
