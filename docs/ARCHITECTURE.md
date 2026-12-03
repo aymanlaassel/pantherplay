@@ -91,7 +91,6 @@ flowchart TB
   Repo --> AppProj["app/<br/>the phone app (Expo project)"]
   Repo --> Supa["supabase/"]
   Repo --> Docs["docs/<br/>ARCHITECTURE.md, adr/"]
-  Repo --> Server["server/<br/>Express + Prisma<br/>(pending: keep or remove)"]
 
   AppProj --> Screens["src/app/<br/>one file = one screen<br/>(Expo Router)"]
   AppProj --> Comp["src/components/<br/>Button, Chip, Icon, CampusToggle,<br/>SpotsBar, Field, Stepper, Textarea, TabBar…<br/>(same names as Figma)"]
@@ -117,9 +116,6 @@ flowchart TB
   Feat --> Comp
   Screens --> Api
   Api --> Client
-
-  classDef pending stroke-dasharray: 5 5,color:#5A6B7D
-  class Server pending
 ```
 
 **What each folder does:**
@@ -138,7 +134,6 @@ flowchart TB
 | `supabase/migrations/` | Every database change, as numbered SQL files applied in order. Like git history for the database: anyone can rebuild the same database from scratch. |
 | `supabase/seed.sql` | The starter rows the app needs: the sport list and the campus locations. |
 | `docs/` | This file and ADRs (one short file per big decision, explaining why). |
-| `server/` | An Express + Prisma server from early setup. The team later chose Supabase only, so this may be removed. **Don't build on it yet.** |
 
 ---
 
@@ -177,8 +172,9 @@ flowchart TD
   Profile -- "Edit profile" --> EditProfile["Edit profile<br/>change display name; photo from Google or Apple"]
   Settings -- "profile card" --> EditProfile
   EditProfile -- "Save" --> Profile
-  Settings -- "Delete account" --> DeleteAccount["Delete account<br/>type DELETE to enable placeholder action"]
-  DeleteAccount -- "Cancel / placeholder Delete" --> Settings
+  Settings -- "Delete account" --> DeleteAccount["Delete account<br/>type DELETE, then delete-account deletes it"]
+  DeleteAccount -- "Cancel" --> Settings
+  DeleteAccount -- "Delete my account, then signed out" --> Welcome
   Settings -- "Blocked players" --> Blocked["Blocked players<br/>list and Unblock"]
   Settings -- "Who can message me" --> DmSheet["Who can message me sheet<br/>Friends only or Everyone"]
   Settings -- "Sports & levels / Home campus" --> EditAccount["Sports or Campus screen<br/>from onboarding, in edit mode: Save goes back"]
@@ -219,7 +215,7 @@ flowchart TD
 | **Settings** | Opened from the gear on Profile. A profile card with your real name and photo (`getProfile()`, reloaded on focus) that opens Edit profile, Account, Preferences, Privacy & Safety, Support, Sign out (calls `signOut()` in `src/lib/auth.ts`; the auth gate then shows Welcome), and Delete account. Blocked players shows how many players you blocked and opens their list. Who can message me shows Friends only or Everyone and opens a sheet to change it (`getDmPrivacy` / `setDmPrivacy` in `src/api/privacy.ts`). Terms & Privacy Policy opens a placeholder browser URL. Sports & levels and Home campus show your real sports count and campus and open the onboarding Sports and Campus screens in edit mode (`app/settings/sports.tsx` and `campus.tsx`: no step bar, Save goes back, and the form waits for your saved answers to load); Notifications shows On or Off from the phone's permission and opens the phone's settings for PantherPlay, since the in-app preferences screen isn't built (W8-38, `useAccountValues`). The values reload when Settings comes back into view. Unfinished rows (Help & feedback, Report a problem) do nothing. |
 | **Edit profile** | `settings/profile`, opened from Edit profile on Profile and from the Settings profile card. Shows your current photo (from Google or Apple) and a Display name field. Saves through `updateProfile()` in `src/api/profile.ts`, which trims the name and refuses an empty one (display_name is required). The update RLS policy only allows your own row. A failed save shows an error and stays on the screen. Uploading a new photo is a later ticket. |
 | **Blocked players** | The players you blocked, each with Unblock, and "You haven't blocked anyone" when there are none. Loads through `getBlockedUsers()` (the `get_blocked_players` database function) and `unblockUser(id)` in `src/api/safety.ts`. Blocking itself happens from the Report sheet. |
-| **Delete account** | Warning and deleted-data list, exact DELETE confirmation, and Cancel. The enabled Delete action only goes back; no data is deleted. |
+| **Delete account** | Warning and deleted-data list, exact DELETE confirmation, and Cancel. Delete my account calls `deleteAccount()` in `src/api/account.ts`, which calls the `delete-account` Edge Function. It deletes the account for real (`delete_account` in `supabase/migrations/*_delete_account.sql`): the profile and its rows go, you leave games you joined (the first waitlisted player gets the spot), hosted games with no other joined players are deleted, and hosted games with other joined players stay without a host. It refuses while you still own Storage files. Then the phone signs out and the auth gate shows Welcome. If signing out fails, the button becomes Sign out to try again. |
 | **Notification preferences** | Designed, but implementation is a later ticket. Settings does not navigate here yet. |
 
 ---

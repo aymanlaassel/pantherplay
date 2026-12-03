@@ -7,7 +7,7 @@ For the "why" and the "what", read these rather than this page:
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md): diagrams of the system, folders, screens, database and who owns what.
 - [`adr/`](./adr/): one short note per big decision (ADR = Architecture Decision Record).
 - [`google-sign-in-setup.md`](./google-sign-in-setup.md): the Google Cloud and Supabase dashboard setup for sign-in.
-- [`production-supabase.md`](./production-supabase.md): create, secure and hand over the paid production Supabase project.
+- [`production-supabase.md`](./production-supabase.md): create, secure and hand over the production Supabase project (Free plan).
 - [`legal/README.md`](./legal/README.md): the Terms and Privacy Policy drafts, review checklist and publishing steps.
 - [`../CLAUDE.md`](../CLAUDE.md): the project rules every change follows.
 
@@ -146,7 +146,7 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 
 | Account | What it holds | Notes |
 |---|---|---|
-| **Supabase** organization and project | Database, Auth, Realtime, API keys, auth settings | Transfer the organization, or add PantherSoft as Owner. Saving auth settings needs Owner or Administrator. Production needs a **paid plan**: the free tier pauses inactive projects. |
+| **Supabase** organization and project | Database, Auth, Realtime, API keys, auth settings | Transfer the organization, or add PantherSoft as Owner. Saving auth settings needs Owner or Administrator. Production stays on the **Free plan** (decided Dec 3): it pauses after a week with no activity and has to be unpaused in the dashboard. |
 | **Google Cloud** project `PantherPlay` | The OAuth consent screen and OAuth client used for Google sign-in | Owned by a shared team Google account (not personal, not `@fiu.edu`). Add PantherSoft as project Owner, or hand over the shared account. |
 | **Apple Developer** program | App Store Connect, TestFlight, Sign in with Apple (service id and key) | Needed to publish on iOS. Sign in with Apple is built, but the Team capability and production credentials still need setup. See [`apple-sign-in-setup.md`](./apple-sign-in-setup.md). Who holds the membership is **(confirm with Felipe)**. |
 | **Expo / EAS** | Builds and over-the-air updates | The Expo stack uses EAS Build, but there is no `eas.json` yet; `app.json` uses the slug `pantherplay`. Whether an Expo account exists is **(confirm with Felipe)**. |
@@ -166,7 +166,7 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 - **Scheduling:** games can be posted up to 14 days ahead; the form enforces it.
 - **Confirm threshold:** a game should count as `confirmed` once half its spots are filled, with a minimum of 2 players. This automatic status change is not built yet.
 - **No reliability score.**
-- **Backend:** Supabase only, no custom server. `server/` (Express + Prisma) is unused and will be deleted.
+- **Backend:** Supabase only, no custom server ([ADR 0007](./adr/0007-supabase-only-remove-server.md)).
 
 **Still open** (ask Felipe, don't pick):
 
@@ -177,22 +177,19 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 
 - Notifications still return mock data (`app/src/api/notifications.ts`). Profile, onboarding, games, joining, leaving, creating and locations use Supabase.
 - The Social tab has no chat or friend-request app screens yet, although their Supabase tables, RLS rules and Realtime setup are ready. Settings does include the "Who can message me" control (friends only or everyone).
-- Settings: Sign out is a placeholder (TODO #51), Edit profile and most rows do nothing.
-- In-app account deletion is still a placeholder; it does not delete the account yet.
+- Settings: the Help & feedback and Report a problem rows do nothing yet.
 - The Terms and Privacy Policy are drafts, not published pages; the app still opens a placeholder URL.
 - Push registration and the `send-push` Edge Function are built, but production needs its EAS project ID, Supabase webhook/secrets and a real-device check before push delivery works.
 - The sport list is a hard-coded copy in `app/src/api/sports.ts`.
-- `server/` (Express + Prisma) is still in the repo; the app doesn't use it and it's due to be deleted.
 - The automatic confirmed-at-half-full rule is not built yet.
 
 **App Store must-haves still missing:**
 
-- [ ] In-app account deletion: the Delete account screen exists but doesn't delete anything yet.
+- [x] In-app account deletion: Delete account deletes the account and its data, then signs out.
 - [x] Report and block for users and games: reports and blocks use Supabase, and blocked games are hidden.
 - [ ] Real privacy policy and terms URLs (now `example.com` placeholders in `sign-in.tsx` and `settings/index.tsx`).
 - [x] The "I'm 18 or older" confirm step.
 - [x] Sign in with Apple (production setup is still required; Apple can require it when an app offers Google sign-in).
 - [x] Push permission asked only after an explain-first screen (`(onboarding)/enable-notifications.tsx`).
-- [ ] A paid Supabase plan for production.
 - [ ] The Google sign-in launch checklist in [`google-sign-in-setup.md`](./google-sign-in-setup.md#before-launch): publish the consent screen, remove the `exp://**` and `exps://**` redirect URLs, set a real Site URL.
 - [ ] The app icon artwork in `app/app.json` is still the Expo starter, and there's no `eas.json`. (Name, slug and bundle ids are set: `PantherPlay`, `pantherplay`, `edu.fiu.pantherplay`.)
