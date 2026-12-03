@@ -18,6 +18,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/api/delay', () => ({ delay: () => Promise.resolve() }));
 jest.mock('@/api/games', () => require('@/mock/games-api'));
+jest.mock('@/api/profile', () => require('@/mock/profile-api'));
 jest.mock('@/api/notifications', () => require('@/mock/notifications-api'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 

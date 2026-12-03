@@ -13,6 +13,7 @@ import { HomeHeader } from '@/features/home/home-header';
 import { SearchBar } from '@/features/home/search-bar';
 import { useGames } from '@/features/home/use-games';
 import { useHasUnread } from '@/features/home/use-has-unread';
+import { useMyAvatar } from '@/features/home/use-my-avatar';
 import { colors, space, typography } from '@/theme';
 
 export default function DiscoverScreen() {
@@ -20,6 +21,7 @@ export default function DiscoverScreen() {
   const [campus, setCampus] = useState<Campus>('MMC');
   const { games: campusGames, status, retry } = useGames(campus);
   const hasUnread = useHasUnread();
+  const me = useMyAvatar();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [filtering, setFiltering] = useState(false);
   const active = countActive(filters);
@@ -31,6 +33,8 @@ export default function DiscoverScreen() {
         name="Panther!"
         hasUnread={hasUnread}
         onBellPress={() => router.push('/notifications')}
+        me={me}
+        onAvatarPress={() => router.navigate('/profile')}
       />
       <CampusToggle value={campus} onChange={setCampus} style={styles.campus} />
       <SearchBar activeFilters={active} onFilterPress={() => setFiltering(true)} />
