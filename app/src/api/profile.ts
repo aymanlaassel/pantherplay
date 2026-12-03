@@ -127,6 +127,52 @@ export async function updateProfile(changes: { fullName: string }): Promise<Prof
   return toProfile(data as ProfileRow);
 }
 
+// A photo picked on the phone: its file address and type, as expo-image-picker gives them.
+export type PickedPhoto = { uri: string; mimeType?: string | null };
+
+// The avatars bucket (W8-52) takes JPEG, PNG and HEIC up to 5 MB.
+const PHOTO_EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic' };
+
+// Edit profile and onboarding: uploads the picked photo to avatars/<my id>/, saves its public URL as
+// my avatar_url and returns the saved profile. Each upload gets a new file name, so the old photo
+// keeps working until the new one is saved (and phones don't show a cached old photo). If saving the
+// URL fails, the new file is removed and the old photo stays. Older files are tidied up afterwards.
+export async function uploadAvatar(photo: PickedPhoto): Promise<Profile> {
+  const me = await getUserId();
+  if (!me) throw new Error('Not signed in');
+  const contentType = photo.mimeType ?? 'image/jpeg';
+  const fileName = `${Date.now()}.${PHOTO_EXTENSIONS[contentType] ?? 'jpg'}`;
+  const path = `${me}/${fileName}`;
+  const avatars = supabase.storage.from('avatars');
+
+  // Read the photo off the phone as raw bytes, which is what the upload sends.
+  const bytes = await (await fetch(photo.uri)).arrayBuffer();
+  const { error: uploadError } = await avatars.upload(path, bytes, { contentType });
+  if (uploadError) throw new Error(uploadError.message);
+
+  const { data: { publicUrl } } = avatars.getPublicUrl(path);
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ avatar_url: publicUrl })
+    .eq('id', me)
+    .select(PROFILE_COLUMNS)
+    .maybeSingle();
+  if (error || !data) {
+    await avatars.remove([path]).catch(() => undefined);
+    throw new Error(error?.message ?? 'Profile not found');
+  }
+
+  // Remove my older photos. The new one is already saved, so a failure here changes nothing visible.
+  try {
+    const { data: files } = await avatars.list(me);
+    const old = (files ?? []).filter((file) => file.id !== null && file.name !== fileName).map((file) => `${me}/${file.name}`);
+    if (old.length > 0) await avatars.remove(old);
+  } catch {
+    // Left for the next upload, or for account deletion.
+  }
+  return toProfile(data as ProfileRow);
+}
+
 // Another player's profile, from Supabase. null if nobody has this id (or their account was deleted).
 export async function getPlayer(id: string): Promise<Profile | null> {
   const { data, error } = await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', id).maybeSingle();
