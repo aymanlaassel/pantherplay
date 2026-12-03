@@ -10,6 +10,7 @@ import { FilterModal } from '@/features/home/filter-modal';
 import { applyFilters, countActive, EMPTY_FILTERS } from '@/features/home/filters';
 import { GameCard } from '@/features/home/game-card';
 import { HomeHeader } from '@/features/home/home-header';
+import { applySearchAndDay } from '@/features/home/search-and-day';
 import { SearchBar } from '@/features/home/search-bar';
 import { useGames } from '@/features/home/use-games';
 import { useHasUnread } from '@/features/home/use-has-unread';
@@ -24,8 +25,12 @@ export default function DiscoverScreen() {
   const me = useMyAvatar();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [filtering, setFiltering] = useState(false);
+  const [search, setSearch] = useState('');
+  const [day, setDay] = useState(0);  // days from today: 0 is Today
   const active = countActive(filters);
-  const games = applyFilters(campusGames, filters);
+  // The filter modal, then the day chip and the search text: all three combine (W8-41).
+  const games = applySearchAndDay(applyFilters(campusGames, filters), search, day);
+  const searching = search.trim() !== '';
 
   const top = (
     <View style={styles.top}>
@@ -37,8 +42,8 @@ export default function DiscoverScreen() {
         onAvatarPress={() => router.navigate('/profile')}
       />
       <CampusToggle value={campus} onChange={setCampus} style={styles.campus} />
-      <SearchBar activeFilters={active} onFilterPress={() => setFiltering(true)} />
-      <DateChips />
+      <SearchBar activeFilters={active} onFilterPress={() => setFiltering(true)} value={search} onChangeText={setSearch} />
+      <DateChips selected={day} onSelect={setDay} />
     </View>
   );
 
@@ -60,7 +65,13 @@ export default function DiscoverScreen() {
             </View>
           ) : (
             <Text style={styles.empty}>
-              {active ? 'No games match your filters.' : 'No games today. Be the first to post one.'}
+              {searching
+                ? 'No games match your search.'
+                : active
+                  ? 'No games match your filters.'
+                  : day === 0
+                    ? 'No games today. Be the first to post one.'
+                    : 'No games on this day. Be the first to post one.'}
             </Text>
           )
         }

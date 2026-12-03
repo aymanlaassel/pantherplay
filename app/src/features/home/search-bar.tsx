@@ -5,9 +5,15 @@ import { colors, radius, space, typography } from '@/theme';
 
 import { Icon } from '@/components/icon';
 
-type SearchBarProps = { activeFilters: number; onFilterPress: () => void };
+type SearchBarProps = {
+  activeFilters: number;
+  onFilterPress: () => void;
+  // The typed text; Discover filters the games by it (W8-41).
+  value: string;
+  onChangeText: (text: string) => void;
+};
 
-export function SearchBar({ activeFilters, onFilterPress }: SearchBarProps) {
+export function SearchBar({ activeFilters, onFilterPress, value, onChangeText }: SearchBarProps) {
   return (
     <View style={styles.bar}>
       <Icon name="search" color={colors.icon.muted} />
@@ -15,6 +21,11 @@ export function SearchBar({ activeFilters, onFilterPress }: SearchBarProps) {
         placeholder="Search games"
         placeholderTextColor={colors.text.muted}
         accessibilityLabel="Search games"
+        value={value}
+        onChangeText={onChangeText}
+        autoCorrect={false}
+        clearButtonMode="while-editing"
+        returnKeyType="search"
         style={styles.input}
       />
       <Pressable
