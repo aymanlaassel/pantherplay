@@ -33,7 +33,9 @@ Deno.test('two players joining the last spot at once: one joined, one waitlisted
     const [host] = await signedInClient();
     const [a, aId] = await signedInClient();
     const [b, bId] = await signedInClient();
-    const { data: location, error: locationError } = await admin.from('locations').select('id').limit(1).single();
+    // A basketball spot with no games in seed.sql, so create_game never finds it taken.
+    const { data: location, error: locationError } = await admin.from('locations').select('id')
+      .eq('campus', 'BBC').eq('name', 'Basketball Court').single();
     assertEquals(locationError, null);
 
     for (let round = 0; round < ROUNDS; round++) {
@@ -41,7 +43,8 @@ Deno.test('two players joining the last spot at once: one joined, one waitlisted
       const { data: gameId, error } = await host.rpc('create_game', {
         p_sport: 'basketball',
         p_location_id: location!.id,
-        p_starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+        // Tomorrow, 2 hours apart per round: two games can't overlap at one spot.
+        p_starts_at: new Date(Date.now() + 86_400_000 + round * 7_200_000).toISOString(),
         p_duration_minutes: 60,
         p_max_players: 2,
         p_skill_level: 'beginner',
