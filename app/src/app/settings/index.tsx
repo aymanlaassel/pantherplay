@@ -2,7 +2,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -13,6 +13,7 @@ import { ButtonOutline } from '@/components/button-outline';
 import { Chip } from '@/components/chip';
 import { Icon, type IconName } from '@/components/icon';
 import { InitialsAvatar } from '@/components/initials-avatar';
+import { useAccountValues, type AccountValues } from '@/features/settings/use-account-values';
 import { useBlockedPlayers } from '@/features/settings/use-blocked-players';
 import { DM_PRIVACY_LABELS, useDmPrivacy } from '@/features/settings/use-dm-privacy';
 import { signOut } from '@/lib/auth';
@@ -36,16 +37,21 @@ type Row = { label: string; value?: string; icon?: IconName };
 
 const DM_CHOICES: DmPrivacy[] = ['friends', 'everyone'];
 
-// The blocked count and the message setting show once they have loaded.
-const sectionsWith = (blockedCount: string | undefined, dmPrivacy: string | undefined): { title: string; rows: Row[] }[] => [
-  { title: 'Account', rows: [{ label: 'Username' }, { label: 'Sports & levels', value: '2 sports' }, { label: 'Home campus', value: 'MMC', icon: 'pin' }] },
-  { title: 'Preferences', rows: [{ label: 'Notifications', value: 'On', icon: 'bell' }] },
+// Every value shows once it has loaded.
+const sectionsWith = (blockedCount: string | undefined, dmPrivacy: string | undefined, account: AccountValues): { title: string; rows: Row[] }[] => [
+  { title: 'Account', rows: [{ label: 'Username' }, { label: 'Sports & levels', value: account.sports }, { label: 'Home campus', value: account.campus, icon: 'pin' }] },
+  { title: 'Preferences', rows: [{ label: 'Notifications', value: account.notifications, icon: 'bell' }] },
   { title: 'Privacy & Safety', rows: [{ label: 'Who can message me', value: dmPrivacy }, { label: 'Blocked players', value: blockedCount }] },
   { title: 'Support', rows: [{ label: 'Help & feedback' }, { label: 'Report a problem' }, { label: 'Terms & Privacy Policy' }] },
 ];
 
 const rowActions: Record<string, () => void> = {
   'Username': () => router.push('/settings/username'),
+  // The onboarding Sports and Campus screens, in edit mode (W8-38).
+  'Sports & levels': () => router.push('/settings/sports'),
+  'Home campus': () => router.push('/settings/campus'),
+  // There's no in-app notification preferences screen yet, so this opens the phone's settings for PantherPlay.
+  'Notifications': () => { void Linking.openSettings(); },
   'Blocked players': () => router.push('/settings/blocked'),
   'Terms & Privacy Policy': () => { void WebBrowser.openBrowserAsync('https://example.com'); },
 };
@@ -69,7 +75,8 @@ export default function SettingsScreen() {
     }, []),
   );
   const [dmSheetOpen, setDmSheetOpen] = useState(false);
-  const sections = sectionsWith(players ? String(players.length) : undefined, dm.value ? DM_PRIVACY_LABELS[dm.value] : undefined);
+  const account = useAccountValues();
+  const sections = sectionsWith(players ? String(players.length) : undefined, dm.value ? DM_PRIVACY_LABELS[dm.value] : undefined, account);
   const actions: Record<string, () => void> = { ...rowActions, 'Who can message me': () => setDmSheetOpen(true) };
   return (
     <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + space[16], paddingBottom: insets.bottom + space[20] }]}>

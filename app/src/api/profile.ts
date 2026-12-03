@@ -79,16 +79,21 @@ export async function getMySports(): Promise<MySport[]> {
 }
 
 // Onboarding step 2: replaces the signed-in user's sports with this list.
-// Removes the old rows first, then adds the new ones, so a sport they unpicked doesn't stay behind.
+// Saves the picked sports first, then removes the ones they unpicked. If a step fails, they keep
+// their sports and can save again.
 export async function saveSports(list: MySport[]): Promise<void> {
   const me = await getUserId();
   if (!me) throw new Error('Not signed in');
-  const { error: removeError } = await supabase.from('profile_sports').delete().eq('user_id', me);
+  if (list.length > 0) {
+    const rows = list.map(({ sport, level }) => ({ user_id: me, sport, level }));
+    const { error } = await supabase.from('profile_sports').upsert(rows, { onConflict: 'user_id,sport' });
+    if (error) throw new Error(error.message);
+  }
+  const mine = supabase.from('profile_sports').delete().eq('user_id', me);
+  const { error: removeError } = await (list.length > 0
+    ? mine.not('sport', 'in', `(${list.map(({ sport }) => sport).join(',')})`)
+    : mine);
   if (removeError) throw new Error(removeError.message);
-  if (list.length === 0) return;
-  const rows = list.map(({ sport, level }) => ({ user_id: me, sport, level }));
-  const { error } = await supabase.from('profile_sports').insert(rows);
-  if (error) throw new Error(error.message);
 }
 
 // The signed-in user's profile: name and photo (from Google or Apple at sign-up) and campus.

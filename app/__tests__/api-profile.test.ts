@@ -30,9 +30,9 @@ function queue(result: Result) {
     then: (onDone: (r: Result) => unknown, onFail: (e: unknown) => unknown) => Promise.resolve(result).then(onDone, onFail),
     maybeSingle: jest.fn(async () => result),
   };
-  for (const name of ['select', 'eq', 'neq', 'lt', 'gt', 'or', 'in', 'order', 'update', 'delete', 'insert']) query[name] = jest.fn(() => query);
+  for (const name of ['select', 'eq', 'neq', 'lt', 'gt', 'or', 'in', 'order', 'update', 'delete', 'insert', 'upsert', 'not']) query[name] = jest.fn(() => query);
   from.mockReturnValueOnce(query);
-  return query as Record<'select' | 'eq' | 'neq' | 'lt' | 'gt' | 'or' | 'in' | 'order' | 'update' | 'delete' | 'insert' | 'maybeSingle', jest.Mock>;
+  return query as Record<'select' | 'eq' | 'neq' | 'lt' | 'gt' | 'or' | 'in' | 'order' | 'update' | 'delete' | 'insert' | 'upsert' | 'not' | 'maybeSingle', jest.Mock>;
 }
 
 beforeEach(() => {
@@ -175,32 +175,33 @@ describe('onboarding: campus', () => {
 });
 
 describe('onboarding: sports', () => {
-  test('saveSports removes my old rows, then adds one row per sport', async () => {
+  test('saveSports saves the picked sports, then removes only the unpicked ones', async () => {
+    const save = queue({ data: null, error: null });
     const remove = queue({ data: null, error: null });
-    const add = queue({ data: null, error: null });
     await saveSports([
       { sport: 'soccer', level: 'intermediate' },
       { sport: 'tennis', level: 'beginner' },
     ]);
     expect(from).toHaveBeenNthCalledWith(1, 'profile_sports');
-    expect(remove.delete).toHaveBeenCalled();
-    expect(remove.eq).toHaveBeenCalledWith('user_id', 'me');
-    expect(add.insert).toHaveBeenCalledWith([
+    expect(save.upsert).toHaveBeenCalledWith([
       { user_id: 'me', sport: 'soccer', level: 'intermediate' },
       { user_id: 'me', sport: 'tennis', level: 'beginner' },
-    ]);
+    ], { onConflict: 'user_id,sport' });
+    expect(remove.delete).toHaveBeenCalled();
+    expect(remove.eq).toHaveBeenCalledWith('user_id', 'me');
+    expect(remove.not).toHaveBeenCalledWith('sport', 'in', '(soccer,tennis)');
   });
 
-  test('saveSports stops if removing the old rows fails', async () => {
+  test('saveSports removes nothing if saving the picked sports fails', async () => {
     queue({ data: null, error: { message: 'Network request failed' } });
     await expect(saveSports([{ sport: 'soccer', level: 'advanced' }])).rejects.toThrow('Network request failed');
     expect(from).toHaveBeenCalledTimes(1);
   });
 
-  test('saveSports throws when adding the new rows fails', async () => {
+  test('saveSports throws when removing the unpicked sports fails', async () => {
     queue({ data: null, error: null });
-    queue({ data: null, error: { message: 'violates foreign key' } });
-    await expect(saveSports([{ sport: 'soccer', level: 'advanced' }])).rejects.toThrow('violates foreign key');
+    queue({ data: null, error: { message: 'offline' } });
+    await expect(saveSports([{ sport: 'soccer', level: 'advanced' }])).rejects.toThrow('offline');
   });
 
   test('getMySports reads my rows of profile_sports', async () => {

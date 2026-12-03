@@ -14,7 +14,11 @@ jest.mock('@/api/privacy', () => require('@/mock/privacy-api'));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve()) }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/auth', () => ({ signOut: jest.fn().mockResolvedValue(undefined) }));
-jest.mock('@/api/profile', () => ({ getProfile: jest.fn() }));
+jest.mock('@/api/profile', () => ({
+  getProfile: jest.fn(),
+  getMySports: jest.fn().mockResolvedValue([]),
+  getMyCampus: jest.fn().mockResolvedValue(null),
+}));
 
 const MARIA = { id: 'u1', fullName: 'Maria Gonzalez', avatarUrl: 'https://example.com/maria.jpg', campus: 'MMC' as const };
 
@@ -36,7 +40,8 @@ test('renders required sections, the real profile, and footer without excluded r
 
 test('unfinished rows are labelled and inert', async () => {
   await render(<SettingsScreen />);
-  for (const label of ['Sports & levels, 2 sports', 'Home campus, MMC', 'Notifications, On', 'Help & feedback', 'Report a problem']) await fireEvent.press(screen.getByRole('button', { name: label }));
+  // Sports & levels, Home campus and Notifications work since W8-38 (settings-account.test.tsx).
+  for (const label of ['Help & feedback', 'Report a problem']) await fireEvent.press(screen.getByRole('button', { name: label }));
   expect(router.push).not.toHaveBeenCalled();
   expect(router.back).not.toHaveBeenCalled();
   expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
