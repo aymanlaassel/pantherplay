@@ -177,7 +177,9 @@ flowchart TD
   DeleteAccount -- "Cancel / placeholder Delete" --> Settings
   Settings -- "Blocked players" --> Blocked["Blocked players<br/>list and Unblock"]
   Settings -- "Who can message me" --> DmSheet["Who can message me sheet<br/>Friends only or Everyone"]
-  Settings -. "later ticket; row is inert" .-> NotifPrefs["Notification preferences<br/>(not implemented)"]
+  Settings -- "Sports & levels / Home campus" --> EditAccount["Sports or Campus screen<br/>from onboarding, in edit mode: Save goes back"]
+  Settings -- "Notifications" --> PhoneSettings["The phone's settings for PantherPlay"]
+  Settings -. "later ticket" .-> NotifPrefs["Notification preferences<br/>(not implemented)"]
   Social -- "tap a conversation" --> Chat["Chat"]
   Chat -- "incoming message options" --> ReportMessage["Report sheet"]
   Notifications -- "tap a notification" --> Detail
@@ -207,7 +209,7 @@ flowchart TD
 | **Report sheet** | A bottom sheet (`src/features/safety/report-sheet.tsx`) to report a game, player or chat message with a reason and optional details, or block a player after confirming. Opened from More on Game detail and Player profile, and from incoming message options in Chat. Calls `report()` and `blockUser()` in `src/api/safety.ts`, which write to the `reports` and `blocks` tables. |
 | **Notifications** | Your list of updates (game cancelled, spot opened). Opened from the bell on Home. |
 | **Create game** | The full-screen form to host a game. Games can be up to 14 days ahead (the date picker stops there). Duration is 1, 1.5 or 2 hours, and the place is picked from the campus's fixed spots (`getLocations(campus)`). Posting it opens the new game's detail page. |
-| **Settings** | Opened from the gear on Profile. A mock profile, Account, Preferences, Privacy & Safety, Support, Sign out (calls `signOut()` in `src/lib/auth.ts`; the auth gate then shows Welcome), and Delete account. Blocked players shows how many players you blocked and opens their list. Who can message me shows Friends only or Everyone and opens a sheet to change it (`getDmPrivacy` / `setDmPrivacy` in `src/api/privacy.ts`). Terms & Privacy Policy opens a placeholder browser URL. Unfinished rows do nothing. |
+| **Settings** | Opened from the gear on Profile. A mock profile, Account, Preferences, Privacy & Safety, Support, Sign out (calls `signOut()` in `src/lib/auth.ts`; the auth gate then shows Welcome), and Delete account. Blocked players shows how many players you blocked and opens their list. Who can message me shows Friends only or Everyone and opens a sheet to change it (`getDmPrivacy` / `setDmPrivacy` in `src/api/privacy.ts`). Terms & Privacy Policy opens a placeholder browser URL. Sports & levels and Home campus show your real sports count and campus and open the onboarding Sports and Campus screens in edit mode (`app/settings/sports.tsx` and `campus.tsx`: no step bar, Save goes back); Notifications shows On or Off from the phone's permission and opens the phone's settings for PantherPlay, since the in-app preferences screen isn't built (W8-38, `useAccountValues`). The values reload when Settings comes back into view. Unfinished rows (the profile card, Help & feedback, Report a problem) do nothing. |
 | **Blocked players** | The players you blocked, each with Unblock, and "You haven't blocked anyone" when there are none. Loads through `getBlockedUsers()` (the `get_blocked_players` database function) and `unblockUser(id)` in `src/api/safety.ts`. Blocking itself happens from the Report sheet. |
 | **Delete account** | Warning and deleted-data list, exact DELETE confirmation, and Cancel. The enabled Delete action only goes back; no data is deleted. |
 | **Notification preferences** | Designed, but implementation is a later ticket. Settings does not navigate here yet. |

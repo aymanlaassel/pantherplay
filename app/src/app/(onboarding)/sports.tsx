@@ -24,7 +24,12 @@ function sportName(code: SportCode): string {
   return sport ? sport.name : code;
 }
 
-export default function SportsScreen() {
+// `mode="edit"` is Settings > Sports & levels (app/settings/sports.tsx, W8-38): no step bar, the
+// button says Save, and saving goes back to Settings instead of on to the next step.
+type SportsScreenProps = { mode?: 'onboarding' | 'edit' };
+
+export default function SportsScreen({ mode = 'onboarding' }: SportsScreenProps) {
+  const editing = mode === 'edit';
   const [picks, setPicks] = useState<Pick[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +69,8 @@ export default function SportsScreen() {
     try {
       // canContinue already checked every pick has a level.
       await saveSports(picks.map((pick) => ({ sport: pick.sport, level: pick.level as SkillLevel })));
-      router.push('./photo');
+      if (editing) router.back();
+      else router.push('./photo');
     } catch {
       setError("Couldn't save your sports. Try again.");
     } finally {
@@ -80,8 +86,9 @@ export default function SportsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <StepHeader step={3} />
+    // In edit mode the Settings header sits on top, so only the bottom and sides need the safe area.
+    <SafeAreaView style={styles.screen} edges={editing ? ['bottom', 'left', 'right'] : undefined}>
+      {editing ? null : <StepHeader step={3} />}
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.intro}>
@@ -116,7 +123,7 @@ export default function SportsScreen() {
 
       <View style={styles.actions}>
         <Text style={error ? styles.error : styles.footer}>{error ?? footer}</Text>
-        <ButtonJoin label="Next" onPress={onNext} disabled={!canContinue} />
+        <ButtonJoin label={editing ? 'Save' : 'Next'} onPress={onNext} disabled={!canContinue} />
       </View>
     </SafeAreaView>
   );

@@ -29,7 +29,8 @@ test('renders required sections, mock profile, and footer without excluded rows'
 
 test('unfinished rows are labelled and inert', async () => {
   await render(<SettingsScreen />);
-  for (const label of ['User, Edit profile, Signed in with Google', 'Sports & levels, 2 sports', 'Home campus, MMC', 'Notifications, On', 'Help & feedback', 'Report a problem']) await fireEvent.press(screen.getByRole('button', { name: label }));
+  // Sports & levels, Home campus and Notifications work since W8-38 (settings-account.test.tsx).
+  for (const label of ['User, Edit profile, Signed in with Google', 'Help & feedback', 'Report a problem']) await fireEvent.press(screen.getByRole('button', { name: label }));
   expect(router.push).not.toHaveBeenCalled();
   expect(router.back).not.toHaveBeenCalled();
   expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
