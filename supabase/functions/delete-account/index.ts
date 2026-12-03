@@ -9,6 +9,24 @@ const admin = createClient(
   authOptions,
 );
 
+// Removes every file in avatars/<userId>/, a page at a time, through the Storage API (which also
+// deletes the stored bytes, not just the row). Returns false if Storage reports an error.
+// Only files directly in the folder are removed: the app never makes subfolders. If one existed,
+// delete_account would still refuse (the user owns a file) and the caller gets an error, not a loop.
+async function removeAvatars(userId: string): Promise<boolean> {
+  const avatars = admin.storage.from('avatars');
+  for (;;) {
+    const { data: entries, error } = await avatars.list(userId, { limit: 100 });
+    if (error) return false;
+    // Folders come back with a null id.
+    const paths = (entries ?? []).filter((entry) => entry.id !== null).map((entry) => `${userId}/${entry.name}`);
+    if (paths.length === 0) return true;
+    const { data: removed, error: removeError } = await avatars.remove(paths);
+    if (removeError) return false;
+    if (!removed?.length) return true;
+  }
+}
+
 Deno.serve(async (request) => {
   if (request.method !== 'POST') {
     return new Response(null, { status: 405, headers: { Allow: 'POST' } });
@@ -24,6 +42,11 @@ Deno.serve(async (request) => {
         return Response.json({ message: 'Unable to delete account' }, { status: 500 });
       }
       return Response.json({ message: 'Sign in required' }, { status: 401 });
+    }
+
+    // delete_account refuses while the user owns Storage files, so their photos go first (W8-52).
+    if (!(await removeAvatars(user.id))) {
+      return Response.json({ message: 'Unable to delete account' }, { status: 500 });
     }
 
     const { error } = await admin.rpc('delete_account', { p_user_id: user.id });
