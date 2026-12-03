@@ -74,7 +74,7 @@ flowchart LR
 | **Edge Functions** | Supabase runs `send-push` to deliver Expo notifications. The app calls `delete-account` with the signed-in user's session. The function validates the token with Auth and calls a service-role-only SQL function that deletes the Auth user and empty hosted games in one transaction. Hosted games with other joined players keep their roster and lose their host. User-owned Storage objects block deletion. Service credentials stay in the Edge runtime. |
 | **Expo Push service** | Delivering the notification through Apple and Google so it shows on the lock screen, even when the app is closed. |
 
-For isolated testing, serve `delete-account` with `supabase functions serve delete-account --no-verify-jwt` against the local stack so the requests reach the function's own Auth check. Run `supabase test db` for the SQL tests. For the Edge integration test, set `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` from the local stack and run `deno test --allow-env --allow-net=127.0.0.1:54321` from `supabase/functions/delete-account`.
+For isolated testing, serve `delete-account` with `supabase functions serve delete-account --no-verify-jwt` against the local stack so the requests reach the function's own Auth check. Run `supabase test db` for the SQL tests. For the Edge integration test, set `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` from the local stack and run `deno test --allow-env --allow-net=127.0.0.1:54321` from `supabase/functions/delete-account`. The join-race test (two players taking the last spot at once) runs the same way from `supabase/tests/integration`. CI runs both in the `database` job.
 
 ---
 
