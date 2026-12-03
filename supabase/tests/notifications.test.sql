@@ -61,7 +61,7 @@ set local role authenticated;
 -- =============================================================================================
 select pg_temp.sign_in(1);
 select set_config('test.g',
-  public.create_game('soccer', (select id from public.locations limit 1), now() + interval '2 days', 60, 3, 'beginner')::text, true);
+  public.create_game('soccer', (select id from public.locations where name = 'Soccer Field 2'), now() + interval '2 days', 60, 3, 'beginner')::text, true);
 select is(pg_temp.total_of(1), 0, 'Posting a game notifies nobody, not even the host');
 
 -- BEN JOINS: Ana hears about it; the game reaches 2 of 3 and is confirmed for both of them.
@@ -124,7 +124,7 @@ select is(pg_temp.count_of(1, 'game-cancelled', 'g'), 0, 'The host who cancelled
 -- =============================================================================================
 select pg_temp.sign_in(1);
 select set_config('test.b',
-  public.create_game('soccer', (select id from public.locations limit 1), now() + interval '3 days', 60, 10, 'beginner')::text, true);
+  public.create_game('soccer', (select id from public.locations where name = 'Soccer Field 2'), now() + interval '3 days', 60, 10, 'beginner')::text, true);
 select pg_temp.sign_in(2); select public.join_game(pg_temp.game('b'));
 insert into public.blocks (blocked_id) values (pg_temp.id(1));
 select is(pg_temp.status_in('b', 2), 'left', 'The block took Ben out of Ana''s game');
