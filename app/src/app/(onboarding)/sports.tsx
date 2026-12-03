@@ -12,6 +12,8 @@ import { SKILL_LEVEL_LABEL, type SkillLevel } from '@/components/badge-level';
 import { ButtonJoin } from '@/components/button-join';
 import { Chip } from '@/components/chip';
 import { StepHeader } from '@/features/onboarding/step-header';
+import { EditLoadState } from '@/features/settings/edit-load-state';
+import { useMounted } from '@/lib/use-mounted';
 import { colors, space, typography } from '@/theme';
 
 const LEVELS: SkillLevel[] = ['beginner', 'intermediate', 'advanced'];
@@ -33,16 +35,27 @@ export default function SportsScreen({ mode = 'onboarding' }: SportsScreenProps)
   const [picks, setPicks] = useState<Pick[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Edit mode waits for the saved answer before showing the form; onboarding doesn't.
+  const [load, setLoad] = useState<'loading' | 'failed' | 'ready'>(editing ? 'loading' : 'ready');
+  const [attempt, setAttempt] = useState(0);
+  const isMounted = useMounted();
 
   // If they saved sports before (then went back to Campus, or closed the app), start with those.
-  // If reading them fails, they just pick again.
+  // If reading them fails, they just pick again (in edit mode, they get Try again).
   useEffect(() => {
-    getMySports()
-      .then((saved) => {
+    let active = true;
+    getMySports().then(
+      (saved) => {
+        if (!active) return;
         if (saved.length > 0) setPicks(saved);
-      })
-      .catch(() => {});
-  }, []);
+        setLoad('ready');
+      },
+      () => {
+        if (active && editing) setLoad('failed');
+      },
+    );
+    return () => { active = false; };
+  }, [attempt, editing]);
 
   const isPicked = (sport: SportCode) => picks.some((pick) => pick.sport === sport);
 
@@ -69,6 +82,8 @@ export default function SportsScreen({ mode = 'onboarding' }: SportsScreenProps)
     try {
       // canContinue already checked every pick has a level.
       await saveSports(picks.map((pick) => ({ sport: pick.sport, level: pick.level as SkillLevel })));
+      // They may have gone back while it was saving.
+      if (!isMounted()) return;
       if (editing) router.back();
       else router.push('./photo');
     } catch {
@@ -83,6 +98,14 @@ export default function SportsScreen({ mode = 'onboarding' }: SportsScreenProps)
     footer = missingLevel
       ? 'Pick a level for each sport'
       : `${picks.length} ${picks.length === 1 ? 'sport' : 'sports'} picked · you can change these later`;
+  }
+
+  if (load !== 'ready') {
+    const retry = () => {
+      setLoad('loading');
+      setAttempt((value) => value + 1);
+    };
+    return <EditLoadState what="sports" failed={load === 'failed'} onRetry={retry} />;
   }
 
   return (
@@ -123,7 +146,7 @@ export default function SportsScreen({ mode = 'onboarding' }: SportsScreenProps)
 
       <View style={styles.actions}>
         <Text style={error ? styles.error : styles.footer}>{error ?? footer}</Text>
-        <ButtonJoin label={editing ? 'Save' : 'Next'} onPress={onNext} disabled={!canContinue} />
+        <ButtonJoin label={editing ? 'Save' : 'Next'} onPress={() => void onNext()} disabled={!canContinue} />
       </View>
     </SafeAreaView>
   );

@@ -110,6 +110,7 @@ export default function RootLayout() {
           <Stack.Screen name="settings/username" options={{ title: 'Username', headerTransparent: false, headerBackButtonDisplayMode: 'minimal' }} />
           <Stack.Screen name="settings/sports" options={{ title: 'Sports & levels', headerTransparent: false, headerBackButtonDisplayMode: 'minimal' }} />
           <Stack.Screen name="settings/campus" options={{ title: 'Home campus', headerTransparent: false, headerBackButtonDisplayMode: 'minimal' }} />
+          <Stack.Screen name="settings/profile" options={{ title: 'Edit profile', headerTransparent: false, headerBackButtonDisplayMode: 'minimal' }} />
           <Stack.Screen name="settings/index" options={{headerShown: false}} />
           <Stack.Screen name="settings/delete-account" options={{headerShown: false}} />
           <Stack.Screen name="settings/blocked" options={{headerShown: false}} />

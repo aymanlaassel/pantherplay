@@ -33,6 +33,7 @@ jest.mock('@/api/privacy', () => require('@/mock/privacy-api'));
 jest.mock('@/api/profile', () => ({
   getMyCampus: jest.fn(),
   getMySports: jest.fn(),
+  getProfile: jest.fn().mockResolvedValue({ id: 'u1', fullName: 'Maria Gonzalez', avatarUrl: null, campus: 'MMC' }),
   saveCampus: jest.fn(),
   saveSports: jest.fn(),
 }));
@@ -156,6 +157,35 @@ describe('the edit screens', () => {
     ]);
     expect(router.back).toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  test('Sports & levels: a failed load shows Try again, never an empty form to save', async () => {
+    jest.mocked(getMySports).mockRejectedValueOnce(new Error('offline'));
+    await render(<EditSportsScreen />);
+    expect(await screen.findByText("Couldn't load your sports.")).toBeTruthy();
+    expect(screen.queryByText('Save')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Tennis level')).toBeTruthy();
+  });
+
+  test('Home campus: the form waits for the saved campus', async () => {
+    let answer!: (campus: 'BBC') => void;
+    jest.mocked(getMyCampus).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    await render(<EditCampusScreen />);
+    expect(screen.getByLabelText('Loading campus')).toBeTruthy();
+    expect(screen.queryByText('Save')).toBeNull();
+    await act(async () => answer('BBC'));
+    expect(screen.getByText('Save')).toBeTruthy();
+  });
+
+  test('leaving while it saves does not go back a second time', async () => {
+    let finish!: () => void;
+    jest.mocked(saveCampus).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const view = await render(<EditCampusScreen />);
+    await fireEvent.press(await screen.findByText('Save'));
+    await view.unmount();
+    await act(async () => finish());
+    expect(router.back).not.toHaveBeenCalled();
   });
 
   test('a failed save stays on the screen with the error', async () => {

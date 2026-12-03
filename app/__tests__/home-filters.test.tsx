@@ -7,6 +7,7 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: (
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/api/delay', () => ({ delay: () => Promise.resolve() }));
 jest.mock('@/api/games', () => require('@/mock/games-api'));
+jest.mock('@/api/profile', () => require('@/mock/profile-api'));
 
 // The three games these tests were written against.
 const GAMES = mockGames().filter((game) => ['1', '2', '3'].includes(game.id));

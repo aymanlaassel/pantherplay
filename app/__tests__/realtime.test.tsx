@@ -18,6 +18,7 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/api/delay', () => ({ delay: () => Promise.resolve() }));
 jest.mock('@/api/games', () => require('@/mock/games-api'));
+jest.mock('@/api/profile', () => require('@/mock/profile-api'));
 jest.mock('react-native-maps', () => {
   const React = jest.requireActual('react');
   const { Pressable, View } = jest.requireActual('react-native');

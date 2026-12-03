@@ -1,21 +1,22 @@
 {
   "expo": {
-    "name": "app",
-    "slug": "app",
+    "name": "PantherPlay",
+    "slug": "pantherplay",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "pantherplay",
     "userInterfaceStyle": "light",
     "ios": {
+      "bundleIdentifier": "edu.fiu.pantherplay",
       "icon": "./assets/expo.icon",
       "usesAppleSignIn": true
     },
     "android": {
+      "package": "edu.fiu.pantherplay",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#002C4F",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false

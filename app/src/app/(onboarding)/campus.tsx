@@ -10,6 +10,8 @@ import { ButtonJoin } from '@/components/button-join';
 import type { Campus } from '@/components/campus-toggle';
 import { Chip } from '@/components/chip';
 import { StepHeader } from '@/features/onboarding/step-header';
+import { EditLoadState } from '@/features/settings/edit-load-state';
+import { useMounted } from '@/lib/use-mounted';
 import { colors, space, typography } from '@/theme';
 
 const CAMPUS_OPTIONS: { campus: Campus; label: string }[] = [
@@ -26,16 +28,27 @@ export default function CampusScreen({ mode = 'onboarding' }: CampusScreenProps)
   const [campus, setCampus] = useState<Campus | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Edit mode waits for the saved answer before showing the form; onboarding doesn't.
+  const [load, setLoad] = useState<'loading' | 'failed' | 'ready'>(editing ? 'loading' : 'ready');
+  const [attempt, setAttempt] = useState(0);
+  const isMounted = useMounted();
 
   // If they picked a campus before (and closed the app), start with it picked.
-  // If reading it fails, they just pick again.
+  // If reading it fails, they just pick again (in edit mode, they get Try again).
   useEffect(() => {
-    getMyCampus()
-      .then((saved) => {
+    let active = true;
+    getMyCampus().then(
+      (saved) => {
+        if (!active) return;
         if (saved) setCampus(saved);
-      })
-      .catch(() => {});
-  }, []);
+        setLoad('ready');
+      },
+      () => {
+        if (active && editing) setLoad('failed');
+      },
+    );
+    return () => { active = false; };
+  }, [attempt, editing]);
 
   const onNext = async () => {
     if (!campus) return;
@@ -43,6 +56,8 @@ export default function CampusScreen({ mode = 'onboarding' }: CampusScreenProps)
     setError(null);
     try {
       await saveCampus(campus);
+      // They may have gone back while it was saving.
+      if (!isMounted()) return;
       if (editing) router.back();
       else router.push('./sports');
     } catch {
@@ -51,6 +66,14 @@ export default function CampusScreen({ mode = 'onboarding' }: CampusScreenProps)
       setSaving(false);
     }
   };
+
+  if (load !== 'ready') {
+    const retry = () => {
+      setLoad('loading');
+      setAttempt((value) => value + 1);
+    };
+    return <EditLoadState what="campus" failed={load === 'failed'} onRetry={retry} />;
+  }
 
   return (
     // In edit mode the Settings header sits on top, so only the bottom and sides need the safe area.
@@ -75,7 +98,7 @@ export default function CampusScreen({ mode = 'onboarding' }: CampusScreenProps)
 
       <View style={styles.actions}>
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        <ButtonJoin label={editing ? 'Save' : 'Next'} onPress={onNext} disabled={!campus || saving} />
+        <ButtonJoin label={editing ? 'Save' : 'Next'} onPress={() => void onNext()} disabled={!campus || saving} />
       </View>
     </SafeAreaView>
   );
