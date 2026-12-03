@@ -6,6 +6,7 @@ import { BadgeLevel } from '@/components/badge-level';
 import { ButtonJoin } from '@/components/button-join';
 import { SpotsBar } from '@/components/spots-bar';
 import { endsAt, formatTimeRange } from '@/lib/format-time';
+import { spotPhoto } from '@/lib/spot-photos';
 import { colors, radius, space, typography } from '@/theme';
 
 import { Icon } from '@/components/icon';
@@ -30,7 +31,8 @@ export function GameCard({ game, onPress }: GameCardProps) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={styles.card}>
       <Image
-        source={require('@/assets/images/game-photo-placeholder.png')}
+        source={spotPhoto(game.location)}
+        testID="game-photo"
         accessibilityIgnoresInvertColors
         style={styles.photo}
       />

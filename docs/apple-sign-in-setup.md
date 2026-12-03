@@ -18,7 +18,7 @@ Unlike Google, this is the **native** flow: Apple's own sheet opens inside the a
 
 - The **Apple Developer Program** membership on the shared team Apple account, so ownership can move to PantherSoft.
 - **Owner or Administrator** role in the PantherPlay Supabase organization.
-- The app's iOS **bundle ID**. `app/app.json` doesn't set `ios.bundleIdentifier` yet; ask Felipe for the final one (something like `edu.fiu.pantherplay`) and add it there first.
+- The app's iOS **bundle ID**: `edu.fiu.pantherplay` (set as `ios.bundleIdentifier` in `app/app.json`).
 
 ## 1. Apple Developer: turn on Sign in with Apple for the app
 

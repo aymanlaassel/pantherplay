@@ -108,6 +108,7 @@ export default function RootLayout() {
           <Stack.Screen name="new-chat" options={{ title: 'New Chat', headerTransparent: false, headerBackButtonDisplayMode: 'minimal' }} />
           <Stack.Screen name="find-players" options={{ title: 'Find Players', headerTransparent: false, headerBackButtonDisplayMode: 'minimal' }} />
           <Stack.Screen name="settings/username" options={{ title: 'Username', headerTransparent: false, headerBackButtonDisplayMode: 'minimal' }} />
+          <Stack.Screen name="settings/profile" options={{ title: 'Edit profile', headerTransparent: false, headerBackButtonDisplayMode: 'minimal' }} />
           <Stack.Screen name="settings/index" options={{headerShown: false}} />
           <Stack.Screen name="settings/delete-account" options={{headerShown: false}} />
           <Stack.Screen name="settings/blocked" options={{headerShown: false}} />
