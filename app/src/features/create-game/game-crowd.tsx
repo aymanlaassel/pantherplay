@@ -12,13 +12,15 @@ type GameCrowdProps = {
   form: GameForm;
   errors: GameErrors;
   set: <K extends keyof GameForm>(key: K, value: GameForm[K]) => void;
+  // The lowest Players can go. Edit game passes the players already joined (W8-49); Create game keeps 2.
+  minPlayers?: number;
 };
 
-export function GameCrowd({ form, errors, set }: GameCrowdProps) {
+export function GameCrowd({ form, errors, set, minPlayers = MIN_PLAYERS }: GameCrowdProps) {
   return (
     <View style={styles.section}>
       <View style={styles.group}>
-        <Stepper label="Players needed" value={form.players} min={MIN_PLAYERS} max={MAX_PLAYERS} onChange={(n) => set('players', n)} />
+        <Stepper label="Players needed" value={form.players} min={minPlayers} max={MAX_PLAYERS} onChange={(n) => set('players', n)} />
         {errors.players ? <Text style={styles.error}>{errors.players}</Text> : null}
       </View>
 
