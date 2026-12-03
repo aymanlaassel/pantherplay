@@ -45,7 +45,7 @@ export default function GameDetailScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + space[16] }]}>
-        <PhotoHeader onBack={goBack} onMore={hasMore ? () => setMoreOpen(true) : undefined} />
+        <PhotoHeader location={game.location} onBack={goBack} onMore={hasMore ? () => setMoreOpen(true) : undefined} />
         <View style={styles.titleRow}>
           <Text style={styles.title}>{game.sport.name}</Text>
           {state === 'open' ? null : <BadgeStatus status={state} />}

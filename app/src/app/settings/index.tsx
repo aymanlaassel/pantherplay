@@ -1,20 +1,26 @@
 // Screen/Settings, with W3-11's excluded rows omitted.
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import type { DmPrivacy } from '@/api/types';
+import { getProfile } from '@/api/profile';
+import type { DmPrivacy, Profile } from '@/api/types';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { ButtonOutline } from '@/components/button-outline';
 import { Chip } from '@/components/chip';
 import { Icon, type IconName } from '@/components/icon';
+import { InitialsAvatar } from '@/components/initials-avatar';
+import { useAccountValues, type AccountValues } from '@/features/settings/use-account-values';
 import { useBlockedPlayers } from '@/features/settings/use-blocked-players';
 import { DM_PRIVACY_LABELS, useDmPrivacy } from '@/features/settings/use-dm-privacy';
 import { signOut } from '@/lib/auth';
+import { initials } from '@/lib/initials';
 import { colors, radius, space, typography } from '@/theme';
+
+const AVATAR_SIZE = 48;
 
 // Screen-local artwork; no additions to the shared icon library.
 const rowPaths: Record<string, string> = {
@@ -31,16 +37,21 @@ type Row = { label: string; value?: string; icon?: IconName };
 
 const DM_CHOICES: DmPrivacy[] = ['friends', 'everyone'];
 
-// The blocked count and the message setting show once they have loaded.
-const sectionsWith = (blockedCount: string | undefined, dmPrivacy: string | undefined): { title: string; rows: Row[] }[] => [
-  { title: 'Account', rows: [{ label: 'Username' }, { label: 'Sports & levels', value: '2 sports' }, { label: 'Home campus', value: 'MMC', icon: 'pin' }] },
-  { title: 'Preferences', rows: [{ label: 'Notifications', value: 'On', icon: 'bell' }] },
+// Every value shows once it has loaded.
+const sectionsWith = (blockedCount: string | undefined, dmPrivacy: string | undefined, account: AccountValues): { title: string; rows: Row[] }[] => [
+  { title: 'Account', rows: [{ label: 'Username' }, { label: 'Sports & levels', value: account.sports }, { label: 'Home campus', value: account.campus, icon: 'pin' }] },
+  { title: 'Preferences', rows: [{ label: 'Notifications', value: account.notifications, icon: 'bell' }] },
   { title: 'Privacy & Safety', rows: [{ label: 'Who can message me', value: dmPrivacy }, { label: 'Blocked players', value: blockedCount }] },
   { title: 'Support', rows: [{ label: 'Help & feedback' }, { label: 'Report a problem' }, { label: 'Terms & Privacy Policy' }] },
 ];
 
 const rowActions: Record<string, () => void> = {
   'Username': () => router.push('/settings/username'),
+  // The onboarding Sports and Campus screens, in edit mode (W8-38).
+  'Sports & levels': () => router.push('/settings/sports'),
+  'Home campus': () => router.push('/settings/campus'),
+  // There's no in-app notification preferences screen yet, so this opens the phone's settings for PantherPlay.
+  'Notifications': () => { void Linking.openSettings(); },
   'Blocked players': () => router.push('/settings/blocked'),
   'Terms & Privacy Policy': () => { void WebBrowser.openBrowserAsync('https://example.com'); },
 };
@@ -49,8 +60,23 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { players } = useBlockedPlayers();
   const dm = useDmPrivacy();
+  const [profile, setProfile] = useState<Profile | null>(null);
+
+  // The profile card's name and photo. Loads again each time Settings regains focus,
+  // so a name saved in Edit profile shows up when you come back.
+  useFocusEffect(
+    useCallback(() => {
+      let current = true;
+      getProfile().then(
+        (value) => { if (current) setProfile(value); },
+        () => {}, // keep what we had; the card still opens Edit profile, which has its own Try again
+      );
+      return () => { current = false; };
+    }, []),
+  );
   const [dmSheetOpen, setDmSheetOpen] = useState(false);
-  const sections = sectionsWith(players ? String(players.length) : undefined, dm.value ? DM_PRIVACY_LABELS[dm.value] : undefined);
+  const account = useAccountValues();
+  const sections = sectionsWith(players ? String(players.length) : undefined, dm.value ? DM_PRIVACY_LABELS[dm.value] : undefined, account);
   const actions: Record<string, () => void> = { ...rowActions, 'Who can message me': () => setDmSheetOpen(true) };
   return (
     <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + space[16], paddingBottom: insets.bottom + space[20] }]}>
@@ -58,12 +84,15 @@ export default function SettingsScreen() {
         <Icon name="chevronLeft" color={colors.icon.active} size={24} />
       </Pressable>
       <Text style={styles.title}>Settings</Text>
-      {/* Profile editing is a later ticket; mock identity only. */}
-      <Pressable accessibilityRole="button" accessibilityLabel="User, Edit profile, Signed in with Google" style={styles.profile}>
-        <View style={styles.avatar}><Text style={styles.name}>U</Text></View>
+      <Pressable
+        onPress={() => router.push('/settings/profile')}
+        accessibilityRole="button"
+        accessibilityLabel={profile ? `${profile.fullName}, Edit profile` : 'Edit profile'}
+        style={styles.profile}>
+        <InitialsAvatar initials={profile ? initials(profile.fullName) || '?' : ''} imageUrl={profile?.avatarUrl} size={AVATAR_SIZE} />
         <View style={styles.profileText}>
-          <Text style={styles.name}>User</Text>
-          <Text style={styles.caption}>Edit profile · Signed in with Google</Text>
+          <Text style={styles.name} numberOfLines={1}>{profile?.fullName ?? ' '}</Text>
+          <Text style={styles.caption}>Edit profile</Text>
         </View>
         <Icon name="chevronRight" color={colors.icon.muted} />
       </Pressable>
@@ -131,7 +160,6 @@ const styles = StyleSheet.create({
   back: { minHeight: 44, width: 44, justifyContent: 'center' },
   title: { ...typography['Title/Game'], color: colors.text.primary, marginBottom: space[20] },
   profile: { flexDirection: 'row', alignItems: 'center', gap: space[12], padding: space[16], backgroundColor: colors.bg.surface, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.card },
-  avatar: { width: 48, height: 48, borderRadius: radius.pill, backgroundColor: colors.bg.avatar, alignItems: 'center', justifyContent: 'center' },
   profileText: { flex: 1, gap: space[4] },
   name: { ...typography['Body/Strong'], color: colors.text.primary },
   caption: { ...typography.Caption, color: colors.text.muted, lineHeight: 16 },

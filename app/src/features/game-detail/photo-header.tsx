@@ -1,19 +1,22 @@
 // Figma: Photo button (104:286). The game photo in a split border with back, More and share buttons.
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
+import type { Location } from '@/api/types';
 import { Icon } from '@/components/icon';
+import { spotPhoto } from '@/lib/spot-photos';
 import { SplitBorder } from '@/components/split-border';
 import { colors, radius, space } from '@/theme';
 
 const BORDER_WIDTH = 3;
 
-type PhotoHeaderProps = { onBack: () => void; onMore?: () => void };
+type PhotoHeaderProps = { location: Location; onBack: () => void; onMore?: () => void };
 
-export function PhotoHeader({ onBack, onMore }: PhotoHeaderProps) {
+export function PhotoHeader({ location, onBack, onMore }: PhotoHeaderProps) {
   return (
     <SplitBorder borderWidth={BORDER_WIDTH} borderRadius={radius.card} style={styles.frame}>
       <Image
-        source={require('@/assets/images/game-photo-placeholder.png')}
+        source={spotPhoto(location)}
+        testID="game-photo"
         accessibilityIgnoresInvertColors
         style={styles.photo}
       />
