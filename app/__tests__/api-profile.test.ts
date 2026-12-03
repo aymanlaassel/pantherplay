@@ -12,6 +12,7 @@ import {
   hasFinishedOnboarding,
   saveCampus,
   saveSports,
+  updateProfile,
 } from '@/api/profile';
 import type { GameRow } from '@/api/rows';
 import { getUserId } from '@/lib/auth';
@@ -281,5 +282,27 @@ describe('18+ confirmation', () => {
     expect(await hasConfirmedAdult()).toBe(false);
     queue({ data: { adult_confirmed_at: '2026-11-20T17:00:00Z' }, error: null });
     expect(await hasConfirmedAdult()).toBe(true);
+  });
+});
+
+describe('updateProfile', () => {
+  test('saves the trimmed name on my row and returns the saved profile', async () => {
+    const query = queue({ data: { id: 'me', display_name: 'Maya Thomas', avatar_url: null, campus: 'MMC' }, error: null });
+    expect(await updateProfile({ fullName: '  Maya Thomas ' })).toEqual({ id: 'me', fullName: 'Maya Thomas', avatarUrl: null, campus: 'MMC' });
+    expect(from).toHaveBeenCalledWith('profiles');
+    expect(query.update).toHaveBeenCalledWith({ display_name: 'Maya Thomas' });
+    expect(query.eq).toHaveBeenCalledWith('id', 'me');
+  });
+
+  test.each(['', '   '])('refuses an empty name (%j) without calling the database', async (fullName) => {
+    await expect(updateProfile({ fullName })).rejects.toThrow('Enter your name.');
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  test('throws when the save fails or nobody is signed in', async () => {
+    queue({ data: null, error: { message: 'Network request failed' } });
+    await expect(updateProfile({ fullName: 'Maya' })).rejects.toThrow('Network request failed');
+    jest.mocked(getUserId).mockResolvedValue(null);
+    await expect(updateProfile({ fullName: 'Maya' })).rejects.toThrow('Not signed in');
   });
 });

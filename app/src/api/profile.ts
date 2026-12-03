@@ -102,6 +102,26 @@ export async function getProfile(): Promise<Profile> {
   return toProfile(data as ProfileRow);
 }
 
+export const DISPLAY_NAME_REQUIRED = 'Enter your name.';
+
+// Edit profile: saves a new display name on the signed-in user's profile and returns the saved profile.
+// Spaces around the name are removed. An empty name is refused, because display_name is required.
+export async function updateProfile(changes: { fullName: string }): Promise<Profile> {
+  const fullName = changes.fullName.trim();
+  if (!fullName) throw new Error(DISPLAY_NAME_REQUIRED);
+  const me = await getUserId();
+  if (!me) throw new Error('Not signed in');
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ display_name: fullName })
+    .eq('id', me)
+    .select(PROFILE_COLUMNS)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('Profile not found');
+  return toProfile(data as ProfileRow);
+}
+
 // Another player's profile, from Supabase. null if nobody has this id (or their account was deleted).
 export async function getPlayer(id: string): Promise<Profile | null> {
   const { data, error } = await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', id).maybeSingle();

@@ -56,7 +56,7 @@ export function ProfileContent({ profile, gamesPlayed, myGames }: ProfileContent
           <Text style={styles.name} numberOfLines={2}>
             {profile.fullName}
           </Text>
-          <Pressable accessibilityRole="button" style={styles.editButton}>
+          <Pressable onPress={() => router.push('/settings/profile')} accessibilityRole="button" style={styles.editButton}>
             <Text style={styles.editButtonText}>Edit profile ↗</Text>
           </Pressable>
         </View>

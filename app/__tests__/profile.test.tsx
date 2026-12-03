@@ -134,6 +134,12 @@ describe('ProfileContent', () => {
     expect(router.push).toHaveBeenCalledWith('/settings');
   });
 
+  test('Edit profile opens the edit screen', async () => {
+    await render(<ProfileContent profile={PROFILE} gamesPlayed={0} myGames={[]} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit profile ↗' }));
+    expect(router.push).toHaveBeenCalledWith('/settings/profile');
+  });
+
   test('a null avatar shows initials inside the split ring', async () => {
     await render(<ProfileContent profile={PROFILE} gamesPlayed={0} myGames={[]} />);
     expect(screen.getByText('MG')).toBeTruthy();
