@@ -10,10 +10,12 @@ import { FilterModal } from '@/features/home/filter-modal';
 import { applyFilters, countActive, EMPTY_FILTERS } from '@/features/home/filters';
 import { GameCard } from '@/features/home/game-card';
 import { HomeHeader } from '@/features/home/home-header';
+import { applySearchAndDay, DAYS, dayStart } from '@/features/home/search-and-day';
 import { SearchBar } from '@/features/home/search-bar';
 import { useGames } from '@/features/home/use-games';
 import { useHasUnread } from '@/features/home/use-has-unread';
 import { useMyAvatar } from '@/features/home/use-my-avatar';
+import { useToday } from '@/features/home/use-today';
 import { colors, space, typography } from '@/theme';
 
 export default function DiscoverScreen() {
@@ -24,8 +26,17 @@ export default function DiscoverScreen() {
   const me = useMyAvatar();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [filtering, setFiltering] = useState(false);
+  const [search, setSearch] = useState('');
+  const today = useToday();
+  // The picked date (its midnight), or null for Today. A date, not "3 days from now", so it stays the
+  // same day when midnight passes. Once it's in the past, Today is picked again.
+  const [pickedDate, setPickedDate] = useState<number | null>(null);
+  const days = Array.from({ length: DAYS }, (_, offset) => dayStart(offset, today).getTime());
+  const day = Math.max(0, pickedDate === null ? 0 : days.indexOf(pickedDate));  // days from today
   const active = countActive(filters);
-  const games = applyFilters(campusGames, filters);
+  // The filter modal, then the day chip and the search text: all three combine (W8-41).
+  const games = applySearchAndDay(applyFilters(campusGames, filters), search, day, today);
+  const searching = search.trim() !== '';
 
   const top = (
     <View style={styles.top}>
@@ -37,8 +48,8 @@ export default function DiscoverScreen() {
         onAvatarPress={() => router.navigate('/profile')}
       />
       <CampusToggle value={campus} onChange={setCampus} style={styles.campus} />
-      <SearchBar activeFilters={active} onFilterPress={() => setFiltering(true)} />
-      <DateChips />
+      <SearchBar activeFilters={active} onFilterPress={() => setFiltering(true)} value={search} onChangeText={setSearch} />
+      <DateChips today={today} selected={day} onSelect={(offset) => setPickedDate(offset === 0 ? null : days[offset])} />
     </View>
   );
 
@@ -46,6 +57,7 @@ export default function DiscoverScreen() {
     <>
       <FlatList
         style={styles.screen}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.list, { paddingTop: insets.top + space[16] }]}
         data={games}
         keyExtractor={(game) => game.id}
@@ -60,7 +72,13 @@ export default function DiscoverScreen() {
             </View>
           ) : (
             <Text style={styles.empty}>
-              {active ? 'No games match your filters.' : 'No games today. Be the first to post one.'}
+              {searching
+                ? 'No games match your search on this day.'
+                : active
+                  ? 'No games match your filters.'
+                  : day === 0
+                    ? 'No games today. Be the first to post one.'
+                    : 'No games on this day. Be the first to post one.'}
             </Text>
           )
         }
@@ -69,7 +87,8 @@ export default function DiscoverScreen() {
       <FilterModal
         visible={filtering}
         filters={filters}
-        games={campusGames}
+        // Its "Show N games" counts what the list will show, so the search and day apply here too.
+        games={applySearchAndDay(campusGames, search, day, today)}
         onApply={(next) => {
           setFilters(next);
           setFiltering(false);
