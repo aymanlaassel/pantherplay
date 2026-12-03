@@ -170,6 +170,7 @@ flowchart TD
   Discover -- "tap a game card" --> Detail["Game detail"]
   MapTab -- "tap a game twice" --> Detail
   Discover -- "tap the bell" --> Notifications["Notifications"]
+  Discover -- "tap your avatar" --> Profile
   Plus -- "opens full-screen" --> Create["Create game"]
   Create -- "Post game" --> Detail
   Profile -- "gear icon" --> Settings["Settings"]
@@ -196,7 +197,7 @@ flowchart TD
 | **Sign in** | One "Continue with Google" button for both new and returning users. |
 | **New user?** | Not a screen. The app checks whether this person has finished onboarding (see diagram 4). |
 | **Onboarding 1–4** | One-time setup for new users: home campus, sports and skill level, profile photo, and permission to send notifications (explained first, then the phone's own prompt). |
-| **Discover / Home** | The live board: a campus toggle (MMC/BBC, same as Map), date chips, a search bar and game cards with a spots bar, plus a filter modal for sport, time and skill level. Shows a spinner while games load, an error with Try again if they fail, and "No games today" when there are none. The main screen. Games come from `getGames(campus)` in `src/api/`, read from Supabase, leaving out cancelled, completed and ended games; search and the date chips don't filter yet. |
+| **Discover / Home** | The live board: a header with your photo (or initials) that opens Profile (W8-40, `useMyAvatar`), a campus toggle (MMC/BBC, same as Map), date chips, a search bar and game cards with a spots bar, plus a filter modal for sport, time and skill level. Shows a spinner while games load, an error with Try again if they fail, and "No games today" when there are none. The main screen. Games come from `getGames(campus)` in `src/api/`, read from Supabase, leaving out cancelled, completed and ended games; search and the date chips don't filter yet. |
 | **Map** | A native map (`react-native-maps`, see [ADR 0004](./adr/0004-map-tab.md)) with a pin for each game at the chosen campus (MMC/BBC), plus a bottom sheet listing them by start time. It loads the same `getGames(campus)` as Discover, so both tabs show the same games, with a spinner while loading and an error with Try again. Tap a game once to highlight it and center the map; tap again to open Game detail. |
 | **＋** | The center tab button. Opens Create game. |
 | **Social** | The fourth tab: a Chats list (All, Groups and Unread filters) and a Friends list, with search across both. See the [scope note](./social-page-scope.md). Chats load the signed-in member’s conversations from Supabase and open the chat screen. The Chats list refreshes when Social regains focus. New Chat shows accepted friends and opens or creates a direct conversation through `open_direct_conversation`. The database checks blocks and messaging privacy and reuses the conversation for concurrent requests. Friends loads accepted friendships in either direction and pending requests addressed to the signed-in player. Search filters both sections by name. Accept updates the pending row and Decline deletes it, scoped to the signed-in recipient. Both actions refresh the list. Tapping a friend opens their Player profile. Find Players looks up a public username by exact match, so players can connect without a shared game. |
