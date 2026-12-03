@@ -188,6 +188,22 @@ describe('the edit screen', () => {
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 
+  test('Close does nothing while saving, and leaving another way does not go back twice', async () => {
+    hostGame1();
+    let finish = () => {};
+    jest.spyOn(api, 'updateGame').mockReturnValue(new Promise<void>((done) => { finish = done; }));
+    await openEdit();
+    const saving = fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByRole('button', { name: 'Save changes', disabled: true });
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(router.back).not.toHaveBeenCalled();
+
+    await screen.unmount();  // Android's back button
+    await act(async () => finish());
+    await saving;
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
   test('a player who is not the host gets a message instead of the form', async () => {
     mockGames().find((g) => g.id === '1')!.startsAt = tomorrow();
     (useLocalSearchParams as jest.Mock).mockReturnValue({ id: '1' });

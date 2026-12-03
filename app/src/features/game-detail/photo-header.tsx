@@ -2,17 +2,20 @@
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { Location } from '@/api/types';
 import { Icon } from '@/components/icon';
+import { spotPhoto } from '@/lib/spot-photos';
 import { SplitBorder } from '@/components/split-border';
 import { colors, radius, space } from '@/theme';
 
 const BORDER_WIDTH = 3;
 
-export function PhotoHeader() {
+export function PhotoHeader({ location }: { location: Location }) {
   return (
     <SplitBorder borderWidth={BORDER_WIDTH} borderRadius={radius.card} style={styles.frame}>
       <Image
-        source={require('@/assets/images/game-photo-placeholder.png')}
+        source={spotPhoto(location)}
+        testID="game-photo"
         accessibilityIgnoresInvertColors
         style={styles.photo}
       />

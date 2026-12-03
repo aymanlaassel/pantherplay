@@ -9,7 +9,8 @@ export function shareMessage(game: Game): string {
   const day = new Date(game.startsAt).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   const time = `${day}, ${formatTimeRange(game.startsAt, endsAt(game.startsAt, game.durationMinutes))}`;
   const spot = `${game.location.name} - ${game.location.campus}`;
-  return `${game.sport.name} on PantherPlay\n${time}\n${spot}\npantherplay://game/${game.id}`;
+  const cancelled = game.status === 'cancelled' ? ' (cancelled)' : '';
+  return `${game.sport.name} on PantherPlay${cancelled}\n${time}\n${spot}\npantherplay://game/${game.id}`;
 }
 
 // Never throws to the screen: if the share sheet can't open, the player is told. Closing the sheet is not an error.

@@ -10,10 +10,12 @@ import type { GameForm } from '@/features/create-game/validate';
 import { DetailMessage } from '@/features/game-detail/detail-message';
 import { useGame } from '@/features/game-detail/use-game';
 import { canEditGame } from '@/lib/game-state';
+import { useMounted } from '@/lib/use-mounted';
 
 export default function EditGameScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { game, status, retry } = useGame(id);
+  const isMounted = useMounted();
   // A page opened directly (web refresh) has no screen behind it, so fall back to the game's page.
   const fallback: Href = `/game/${id}`;
   const goBack = () => (router.canGoBack() ? router.back() : router.replace(fallback));
@@ -31,7 +33,8 @@ export default function EditGameScreen() {
     // it came. Otherwise the database sees a new time and tells players the host changed it.
     const sameTime = form.startsAt.getTime() === new Date(game.startsAt).getTime();
     await updateGame(id, sameTime ? { ...changes, startsAt: game.startsAt } : changes);
-    goBack();
+    // They may have gone back while it was saving (Android's back button).
+    if (isMounted()) goBack();
   };
 
   return (

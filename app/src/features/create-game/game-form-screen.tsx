@@ -44,7 +44,8 @@ export function GameFormScreen({ title, submitLabel, discardTitle, fallback, ini
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
         <Text style={styles.title}>{title}</Text>
-        <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
+        {/* Not while saving: the save can't be taken back, so Discard would be a lie. */}
+        <Pressable onPress={close} disabled={posting} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
           <Text style={styles.closeText}>Close</Text>
         </Pressable>
       </View>
