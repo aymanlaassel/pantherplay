@@ -23,9 +23,11 @@ type GameFormScreenProps = {
   initial?: () => GameForm;
   save?: GameFormSave;
   sportLocked?: boolean;
+  // Edit game: Players can't go below the players already joined (W8-49). Create game leaves it at 2.
+  minPlayers?: number;
 };
 
-export function GameFormScreen({ title, submitLabel, discardTitle, fallback, initial, save, sportLocked = false }: GameFormScreenProps) {
+export function GameFormScreen({ title, submitLabel, discardTitle, fallback, initial, save, sportLocked = false, minPlayers }: GameFormScreenProps) {
   const { form, set, errors, status, isDirty, posting, submit } = useGameForm(initial, save);
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
@@ -53,7 +55,7 @@ export function GameFormScreen({ title, submitLabel, discardTitle, fallback, ini
         {/* Sport is the only starred field, so a locked sport leaves nothing to explain. */}
         {sportLocked ? null : <Text style={styles.legend}>* Required. Everything else is pre-filled.</Text>}
         <GameDetails form={form} errors={errors} set={set} sportLocked={sportLocked} />
-        <GameCrowd form={form} errors={errors} set={set} />
+        <GameCrowd form={form} errors={errors} set={set} minPlayers={minPlayers} />
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + space[12] }]}>
         <Text accessibilityLiveRegion="polite" style={styles.status}>

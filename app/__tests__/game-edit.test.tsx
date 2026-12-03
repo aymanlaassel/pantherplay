@@ -164,13 +164,15 @@ describe('the edit screen', () => {
 
   test('a database error shows as a message and keeps the form', async () => {
     Object.assign(hostGame1(), { maxPlayers: 4, players: crowd(3) });
+    // The stepper can't go below the joined players (W8-49), so this is the database refusing because
+    // someone joined while the host was editing.
+    jest.spyOn(api, 'updateGame').mockRejectedValue(new Error("Max players can't be below the 4 players already joined"));
     await openEdit();
     await fireEvent.press(screen.getByLabelText('Decrease Players needed'));
-    await fireEvent.press(screen.getByLabelText('Decrease Players needed'));
     await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
-    expect(await screen.findByText("Max players can't be below the 3 players already joined.")).toBeTruthy();
+    expect(await screen.findByText("Max players can't be below the 4 players already joined.")).toBeTruthy();
     expect(router.back).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Players needed: 2')).toBeTruthy();
+    expect(screen.getByLabelText('Players needed: 3')).toBeTruthy();
   });
 
   test('Save changes is disabled while saving, so a second tap does nothing', async () => {
