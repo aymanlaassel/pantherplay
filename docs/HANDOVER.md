@@ -78,7 +78,7 @@ The app normally points at the hosted project, not local. Local Supabase doesn't
 
 ## Run the checks
 
-Run these from `app/` before every PR. All must pass. CI runs lint, typecheck, tests and the SQL tests on every PR; the smoke test is local only.
+Run these from `app/` before every PR. All must pass. CI runs lint, typecheck, tests, the smoke test and the SQL tests on every PR.
 
 | Check | Command |
 |---|---|

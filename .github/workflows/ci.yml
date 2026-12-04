@@ -32,6 +32,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # Smoke test: bundles the app so a bad import or missing asset fails CI. Needs no .env.
+      - run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/export-check"
 
   # Runs pgTAP and the delete-account and join-race integration tests against one disposable Supabase stack.
   database:
