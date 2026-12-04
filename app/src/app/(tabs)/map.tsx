@@ -10,6 +10,7 @@ import { ButtonOutline } from '@/components/button-outline';
 import { CampusToggle, type Campus } from '@/components/campus-toggle';
 import { MapGamePin } from '@/components/map-game-pin';
 import { MapGameRow } from '@/components/map-game-row';
+import { useTabBarSpace } from '@/components/tab-bar';
 import { useGames } from '@/features/home/use-games';
 import { colors, radius, space, typography } from '@/theme';
 
@@ -30,7 +31,7 @@ const SPORT_EMOJI: Record<SportCode, string> = {
   flag_football: '🏈',
 };
 
-// Collapsed, the sheet shows its header plus the first game row in full.
+// Collapsed, the sheet shows its header plus the first game row in full (above the tab bar, which floats over it).
 const SHEET_COLLAPSED_HEIGHT = 176;
 
 // Shows the time in the phone's timezone, e.g. "7:00 PM".
@@ -44,6 +45,7 @@ export default function MapScreen() {
   const [expanded, setExpanded] = useState(false);
   // The same call Discover makes, so both tabs always show the same games for a campus.
   const { games: visibleGames, status, retry } = useGames(campus);
+  const tabBarSpace = useTabBarSpace();
 
   // First tap: highlight the game and move the map to it. Second tap: open the game's page.
   const selectGame = (game: Game) => {
@@ -93,7 +95,7 @@ export default function MapScreen() {
           bottom: 0,
           left: 0,
           right: 0,
-          height: expanded ? '60%' : SHEET_COLLAPSED_HEIGHT,
+          height: expanded ? '60%' : SHEET_COLLAPSED_HEIGHT + tabBarSpace,
           backgroundColor: colors.bg.surface,
           paddingTop: space[16],
           paddingHorizontal: space[16],
@@ -126,7 +128,7 @@ export default function MapScreen() {
           </Pressable>
         </View>
 
-        <ScrollView style={{ marginTop: space[12] }} contentContainerStyle={{ gap: space[8], paddingBottom: space[20] }}>
+        <ScrollView style={{ marginTop: space[12] }} contentContainerStyle={{ gap: space[8], paddingBottom: tabBarSpace }}>
           {status === 'loading' && <ActivityIndicator accessibilityLabel="Loading games" color={colors.icon.active} />}
           {status === 'error' && (
             <View style={{ gap: space[12] }}>

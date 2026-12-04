@@ -1,15 +1,21 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import { TabBar } from '@/components/tab-bar';
-import { colors } from '@/theme';
+import { colors, typography } from '@/theme';
 
 const mockInsets = { top: 0, right: 0, bottom: 34, left: 0 };
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => mockInsets }));
+// Liquid Glass is off unless a test turns it on; GlassView is a plain view in Jest.
+jest.mock('expo-glass-effect', () => {
+  const { View } = jest.requireActual('react-native');
+  return { GlassView: View, isLiquidGlassAvailable: jest.fn(() => false), isGlassEffectAPIAvailable: jest.fn(() => false) };
+});
 jest.mock('react-native-svg', () => {
   const { View } = jest.requireActual('react-native');
   return { __esModule: true, default: View, Path: View };
@@ -39,7 +45,37 @@ function fakeProps(focusedIndex = 0, defaultPrevented = false) {
 
 const flat = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as never);
 
-beforeEach(() => jest.mocked(router.push).mockClear());
+// Reduce Transparency, as the phone reports it, plus the listener the bar subscribes with.
+let reduceTransparency = false;
+let onReduceTransparencyChanged: ((on: boolean) => void) | undefined;
+const removeListener = jest.fn();
+
+beforeEach(() => {
+  jest.mocked(router.push).mockClear();
+  jest.mocked(isLiquidGlassAvailable).mockReturnValue(false);
+  jest.mocked(isGlassEffectAPIAvailable).mockReturnValue(false);
+  reduceTransparency = false;
+  onReduceTransparencyChanged = undefined;
+  removeListener.mockClear();
+  jest.spyOn(AccessibilityInfo, 'isReduceTransparencyEnabled').mockImplementation(async () => reduceTransparency);
+  jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(((event: string, handler: (on: boolean) => void) => {
+    if (event === 'reduceTransparencyChanged') onReduceTransparencyChanged = handler;
+    return { remove: removeListener };
+  }) as never);
+});
+afterEach(() => jest.restoreAllMocks());
+
+const glassAvailable = () => {
+  jest.mocked(isLiquidGlassAvailable).mockReturnValue(true);
+  jest.mocked(isGlassEffectAPIAvailable).mockReturnValue(true);
+};
+
+// The solid pill: white, no GlassView, today's gray inactive tabs.
+const expectSolidPill = () => {
+  expect(screen.queryByTestId('tab-bar-glass')).toBeNull();
+  expect(flat(screen.getByTestId('tab-bar-pill'))).toMatchObject({ backgroundColor: colors.bg.surface });
+  expect(screen.getByText('Map')).toHaveStyle({ color: colors.text.muted });
+};
 
 test('renders the five items in order', async () => {
   await render(<TabBar {...fakeProps().props} />);
@@ -112,11 +148,66 @@ test('[+] is never selected, even if its route is focused', async () => {
   expect(screen.queryByRole('tab', { selected: true })).toBeNull();
 });
 
-test('the bar stays in the layout and clears the bottom safe area', async () => {
+test('the bar floats over the screens, passes taps around the pill through, and clears the bottom safe area', async () => {
   await render(<TabBar {...fakeProps().props} />);
-  const style = flat(screen.getByTestId('tab-bar')) as { position?: string; paddingBottom?: number };
-  expect(style.position).not.toBe('absolute');
-  expect(style.paddingBottom).toBe(mockInsets.bottom);
+  const bar = screen.getByTestId('tab-bar');
+  const style = flat(bar) as { position?: string; bottom?: number; paddingBottom?: number; backgroundColor?: string };
+  expect(style).toMatchObject({ position: 'absolute', bottom: 0, paddingBottom: mockInsets.bottom });
+  expect(style.backgroundColor).toBeUndefined();
+  expect(bar.props.pointerEvents).toBe('box-none');
+});
+
+describe('Liquid Glass', () => {
+  test('draws the pill with GlassView when Liquid Glass is available and Reduce Transparency is off', async () => {
+    glassAvailable();
+    await render(<TabBar {...fakeProps(1).props} />);
+    const glass = await screen.findByTestId('tab-bar-glass');
+    expect(glass.props.glassEffectStyle).toBe('regular');
+    // The see-through glass replaces the white fill and shadow.
+    expect((flat(screen.getByTestId('tab-bar-pill')) as { backgroundColor?: string }).backgroundColor).toBeUndefined();
+    // On glass every label is navy; the selected one is bolder and keeps its gold dot.
+    for (const label of ['Discover', 'Map', 'Social', 'Profile', 'Post']) {
+      expect(screen.getByText(label)).toHaveStyle({ color: colors.text.primary });
+    }
+    expect(screen.getByText('Map')).toHaveStyle({ fontFamily: typography.Label.fontFamily });
+    expect(screen.getByText('Social')).toHaveStyle({ fontFamily: typography.Caption.fontFamily });
+    expect((flat(screen.getByTestId('tab-dot-map')) as { backgroundColor?: string }).backgroundColor).toBe(colors.brand.gold);
+    // The [+] is unchanged.
+    expect(flat(screen.getByRole('button', { name: 'Create game' }))).toMatchObject({ backgroundColor: colors.bg.brand });
+  });
+
+  test('keeps the solid pill when Liquid Glass is not available', async () => {
+    await render(<TabBar {...fakeProps().props} />);
+    await act(async () => {}); // let the Reduce Transparency check settle
+    expectSolidPill();
+  });
+
+  test('keeps the solid pill on an iOS 26 beta without the glass API', async () => {
+    jest.mocked(isLiquidGlassAvailable).mockReturnValue(true);
+    await render(<TabBar {...fakeProps().props} />);
+    await act(async () => {});
+    expectSolidPill();
+  });
+
+  test('keeps the solid pill when Reduce Transparency is on, even with glass available', async () => {
+    glassAvailable();
+    reduceTransparency = true;
+    await render(<TabBar {...fakeProps().props} />);
+    await act(async () => {});
+    expectSolidPill();
+  });
+
+  test('switches live when Reduce Transparency is toggled, and stops listening on unmount', async () => {
+    glassAvailable();
+    const { unmount } = await render(<TabBar {...fakeProps().props} />);
+    await screen.findByTestId('tab-bar-glass');
+    await act(async () => onReduceTransparencyChanged?.(true));
+    expectSolidPill();
+    await act(async () => onReduceTransparencyChanged?.(false));
+    expect(screen.getByTestId('tab-bar-glass')).toBeTruthy();
+    await unmount();
+    expect(removeListener).toHaveBeenCalledTimes(1);
+  });
 });
 
 test('every item has at least a 44pt touch target', async () => {

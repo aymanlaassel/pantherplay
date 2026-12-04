@@ -11,6 +11,7 @@ import { applyFilters, countActive, EMPTY_FILTERS } from '@/features/home/filter
 import { GameCard } from '@/features/home/game-card';
 import { HomeHeader } from '@/features/home/home-header';
 import { applySearchAndDay, DAYS, dayStart } from '@/features/home/search-and-day';
+import { useTabBarSpace } from '@/components/tab-bar';
 import { SearchBar } from '@/features/home/search-bar';
 import { useGames } from '@/features/home/use-games';
 import { useHasUnread } from '@/features/home/use-has-unread';
@@ -20,6 +21,7 @@ import { colors, space, typography } from '@/theme';
 
 export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
+  const tabBarSpace = useTabBarSpace();
   const [campus, setCampus] = useState<Campus>('MMC');
   const { games: campusGames, status, retry } = useGames(campus);
   const hasUnread = useHasUnread();
@@ -58,7 +60,7 @@ export default function DiscoverScreen() {
       <FlatList
         style={styles.screen}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.list, { paddingTop: insets.top + space[16] }]}
+        contentContainerStyle={[styles.list, { paddingTop: insets.top + space[16], paddingBottom: tabBarSpace }]}
         data={games}
         keyExtractor={(game) => game.id}
         ListHeaderComponent={top}
@@ -101,7 +103,7 @@ export default function DiscoverScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg.screen },
-  list: { paddingHorizontal: space[16], paddingBottom: space[20], gap: space[16] },
+  list: { paddingHorizontal: space[16], gap: space[16] },
   top: { gap: space[16] },
   campus: { alignSelf: 'flex-start' },
   error: { gap: space[12] },

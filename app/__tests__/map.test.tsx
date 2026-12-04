@@ -1,11 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { StyleSheet } from 'react-native';
 
 import * as gamesApi from '@/api/games';
 import type { Game } from '@/api/types';
 import MapScreen from '@/app/(tabs)/map';
+import { TAB_BAR_HEIGHT } from '@/components/tab-bar';
 import { resetMockGames } from '@/mock/games';
 
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
@@ -121,4 +124,19 @@ test('the sheet toggle expands and collapses the list', async () => {
   await render(<MapScreen />);
   await fireEvent.press(screen.getByRole('button', { name: 'Expand game list' }));
   expect(screen.getByRole('button', { name: 'Collapse game list' })).toBeTruthy();
+});
+
+// The bottom padding of the scroll view holding `el`, so its last item can scroll clear of the floating tab bar (W8-55).
+function scrollBottomPadding(el: ReturnType<typeof screen.getByText>) {
+  let node: typeof el | null = el;
+  while (node && !node.props.contentContainerStyle) node = node.parent;
+  return (StyleSheet.flatten(node?.props.contentContainerStyle) as { paddingBottom?: number }).paddingBottom ?? 0;
+}
+
+test('the sheet\'s last game can scroll clear of the floating tab bar, and the collapsed sheet still shows a row above it', async () => {
+  await render(<MapScreen />);
+  const firstRow = screen.getAllByText(SPORT_NAMES)[0];
+  expect(scrollBottomPadding(firstRow)).toBeGreaterThanOrEqual(TAB_BAR_HEIGHT);
+  const sheet = screen.getByText('Games near MMC').parent!.parent!.parent!;
+  expect((StyleSheet.flatten(sheet.props.style) as { height: number }).height).toBeGreaterThanOrEqual(176 + TAB_BAR_HEIGHT);
 });

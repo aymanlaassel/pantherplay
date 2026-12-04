@@ -8,6 +8,7 @@ import type { Profile } from '@/api/types';
 import { ButtonFilled } from '@/components/button-filled';
 import { ButtonOutline } from '@/components/button-outline';
 import { InitialsAvatar } from '@/components/initials-avatar';
+import { useTabBarSpace } from '@/components/tab-bar';
 import { formatDay } from '@/lib/format-time';
 import { initials } from '@/lib/initials';
 import { colors, radius, space, typography } from '@/theme';
@@ -24,6 +25,7 @@ function formatTimestamp(iso: string): string {
 export default function SocialScreen() {
   const router = useRouter();
   const [tab, setTab] = useState<'Chats' | 'Friends'>('Chats');
+  const tabBarSpace = useTabBarSpace();
   const [filter, setFilter] = useState<'All' | 'Groups' | 'Unread'>('All');
   const [search, setSearch] = useState('');
   const [result, setResult] = useState<ChatResult | null>(null);
@@ -97,7 +99,7 @@ export default function SocialScreen() {
               keyboardShouldPersistTaps="handled"
               data={visibleConversations}
               keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.list}
+              contentContainerStyle={[styles.list, { paddingBottom: tabBarSpace }]}
               ListEmptyComponent={
                 <Text style={styles.empty}>
                   {conversations.length === 0 ? 'No conversations yet.' : 'No conversations found.'}
@@ -145,6 +147,7 @@ function FriendsTab({ query, openPlayer }: { query: string; openPlayer: (id: str
   // Survives the reload that follows, unlike actionError.
   const [gone, setGone] = useState(false);
   const responding = useRef(false);
+  const tabBarSpace = useTabBarSpace();
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -207,7 +210,7 @@ function FriendsTab({ query, openPlayer }: { query: string; openPlayer: (id: str
       sections={sections}
       style={styles.friendsList}
       keyExtractor={(item) => item.id}
-      contentContainerStyle={styles.list}
+      contentContainerStyle={[styles.list, { paddingBottom: tabBarSpace }]}
       stickySectionHeadersEnabled={false}
       ListHeaderComponent={actionError || gone ? (
         <Text style={styles.actionError} accessibilityLiveRegion="polite">
@@ -266,7 +269,7 @@ const styles = StyleSheet.create({
   selectedFilter: { backgroundColor: colors.bg.brand },
   filterLabel: { ...typography['Body/Strong'], color: colors.text.primary },
   selectedFilterLabel: { color: colors.text.inverse },
-  list: { gap: space[8], paddingBottom: space[16] },
+  list: { gap: space[8] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[12], padding: space[12], borderRadius: radius.card, backgroundColor: colors.bg.surface },
   friendsList: { marginTop: space[8] },
   sectionTitle: { ...typography['Body/Strong'], color: colors.text.primary, paddingVertical: space[4] },

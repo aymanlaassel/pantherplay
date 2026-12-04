@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import DiscoverScreen from '@/app/(tabs)/index';
+import { TAB_BAR_HEIGHT } from '@/components/tab-bar';
 import { greetingFor, HomeHeader } from '@/features/home/home-header';
 import { mockGames, resetMockGames } from '@/mock/games';
 
@@ -107,4 +109,16 @@ test("a full game's card says Join waitlist, like its page", async () => {
   await render(<DiscoverScreen />);
   expect(screen.getByText('Join waitlist')).toBeTruthy();
   expect(screen.queryByText('Join game')).toBeNull();
+});
+
+// The bottom padding of the scroll view holding `el`, so its last item can scroll clear of the floating tab bar (W8-55).
+function scrollBottomPadding(el: ReturnType<typeof screen.getByText>) {
+  let node: typeof el | null = el;
+  while (node && !node.props.contentContainerStyle) node = node.parent;
+  return (StyleSheet.flatten(node?.props.contentContainerStyle) as { paddingBottom?: number }).paddingBottom ?? 0;
+}
+
+test('the last game can scroll clear of the floating tab bar', async () => {
+  await render(<DiscoverScreen />);
+  expect(scrollBottomPadding(screen.getByText(GAMES[0].sport.name))).toBeGreaterThanOrEqual(TAB_BAR_HEIGHT);
 });
