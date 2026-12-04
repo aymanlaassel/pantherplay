@@ -1,14 +1,18 @@
 // The photo for each game spot. Photos are bundled with the app, keyed by campus and name
 // (the same names as the locations table). A spot without a photo gets the placeholder.
-// MMC Basketball Courts 1 and 2 still need a photo we have the right to use.
+// MMC Basketball Courts 1, 2 and 3 are side by side in the same gym, so they share one photo (W8-42).
 import type { ImageSourcePropType } from 'react-native';
 
 import type { Location } from '@/api/types';
 
 export const PLACEHOLDER_PHOTO: ImageSourcePropType = require('@/assets/images/game-photo-placeholder.png');
 
+const MMC_GYM: ImageSourcePropType = require('@/assets/spots/mmc-basketball-court-3.jpg');
+
 export const SPOT_PHOTOS: Record<string, ImageSourcePropType> = {
-  'MMC/Basketball Court 3': require('@/assets/spots/mmc-basketball-court-3.jpg'),
+  'MMC/Basketball Court 1': MMC_GYM,
+  'MMC/Basketball Court 2': MMC_GYM,
+  'MMC/Basketball Court 3': MMC_GYM,
   'MMC/Basketball Court 4': require('@/assets/spots/mmc-basketball-court-4.jpg'),
   'MMC/Soccer & Flag Football Field': require('@/assets/spots/mmc-soccer-flag-football-field.jpg'),
   'MMC/Soccer Field 2': require('@/assets/spots/mmc-soccer-field-2.jpg'),
