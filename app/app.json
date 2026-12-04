@@ -36,11 +36,25 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PantherPlay uses a photo you pick as your profile photo.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "felipetrujilllos-team",
+    "extra": {
+      "eas": {
+        "projectId": "9e02966a-c300-46bb-b97e-13be2fc26f61"
+      }
     }
   }
 }

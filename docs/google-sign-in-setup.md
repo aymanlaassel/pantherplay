@@ -79,7 +79,7 @@ How you start the dev server decides whether sign-in can finish:
 
 `--tunnel` may ask to install `@expo/ngrok` the first time. `--localhost` fails on a real phone ("could not connect to the server") because `127.0.0.1` means the phone itself.
 
-A **development build** avoids all of this: it always uses `pantherplay://auth/callback`, like the real app. It needs the `expo-dev-client` package and a build per teammate, so it's a team decision.
+A **development build** avoids all of this: it always uses `pantherplay://auth/callback`, like the real app. See [Build the app](./HANDOVER.md#build-the-app) for how to make one.
 
 ## Troubleshooting
 

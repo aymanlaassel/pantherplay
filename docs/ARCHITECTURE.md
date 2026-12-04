@@ -549,7 +549,7 @@ flowchart LR
 | **CI checks** | Automatic checks on every PR, and again on `main` after each merge: lint (style mistakes), typecheck (TypeScript errors), tests, a smoke test that bundles the iOS app (`npx expo export --platform ios`, catches bad imports and missing assets), and the SQL tests in `supabase/tests/` run against a fresh local database. Set up in `.github/workflows/ci.yml`. |
 | **Review** | One teammate reads your code within 24 hours and approves it or asks for changes. |
 | **Merge to main** | Adding your change to `main`, the shared working version that everyone branches from. |
-| **EAS Build** | Expo's cloud service that turns the code into real iPhone and Android apps. |
+| **EAS Build** | Expo's cloud service that turns the code into real iPhone and Android apps. Run by hand with `eas build`; the `development`, `preview` and `production` profiles are in `app/eas.json`. |
 | **TestFlight / internal testing** | Apple's and Google's beta channels, where testers install the app before it's public. |
 | **App Store & Google Play** | The public release. |
 | **Database change?** | A schema change goes in a new file in `supabase/migrations/` in the same PR, so it's reviewed like code. |
