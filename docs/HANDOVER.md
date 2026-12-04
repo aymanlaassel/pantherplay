@@ -217,4 +217,5 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 - [x] Sign in with Apple (production setup is still required; Apple can require it when an app offers Google sign-in).
 - [x] Push permission asked only after an explain-first screen (`(onboarding)/enable-notifications.tsx`).
 - [ ] The Google sign-in launch checklist in [`google-sign-in-setup.md`](./google-sign-in-setup.md#before-launch): publish the consent screen, remove the `exp://**` and `exps://**` redirect URLs, set a real Site URL.
+- [ ] Demo data removed (`supabase/demo/cleanup.sql`): run it in the hosted SQL editor before App Store review. See [`../supabase/demo/README.md`](../supabase/demo/README.md).
 - [x] The PantherPlay app icon is in `app/assets/images/`, `eas.json` and the EAS project are set up. (Name, slug and bundle ids are set: `PantherPlay`, `pantherplay`, `edu.fiu.pantherplay`.)
