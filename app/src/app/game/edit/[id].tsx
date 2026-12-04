@@ -3,6 +3,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 
 import { updateGame } from '@/api/games';
 import { GameFormScreen } from '@/features/create-game/game-form-screen';
+import { MIN_PLAYERS } from '@/features/create-game/options';
 import { saveErrorText } from '@/features/create-game/post-error';
 import { toGameForm } from '@/features/create-game/to-game-form';
 import { toNewGame } from '@/features/create-game/to-new-game';
@@ -46,6 +47,9 @@ export default function EditGameScreen() {
       initial={() => toGameForm(game)}
       save={{ save, errorText: saveErrorText }}
       sportLocked
+      // The database refuses fewer spots than players already joined (the host counts), so the
+      // stepper stops there instead of failing on Save (W8-49).
+      minPlayers={Math.max(MIN_PLAYERS, game.spotsFilled)}
     />
   );
 }
