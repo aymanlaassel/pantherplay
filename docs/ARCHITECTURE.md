@@ -40,6 +40,7 @@ flowchart LR
     DB[("Postgres database<br/>games, players, profiles")]
     RT["Realtime<br/>live spot counts and chat"]
     Fn["Edge Functions<br/>push notifications and account deletion"]
+    Store["Storage<br/>profile photos"]
   end
 
   Google["Google sign-in<br/>(used for now)"]
@@ -56,6 +57,8 @@ flowchart LR
   Fn --> Push
   Push -- "notification" --> App
   App -- "delete account" --> Fn
+  App -- "upload photo" --> Store
+  Fn -- "removes photos" --> Store
 
   classDef later stroke-dasharray: 5 5,color:#5A6B7D
   class FIU later
@@ -71,7 +74,8 @@ flowchart LR
 | **FIU official login** | Replacing Google later. PantherSoft builds this; we don't. |
 | **Postgres database** | Storing everything that must survive closing the app: profiles, games, who joined. It also **enforces the rules**: Row Level Security (RLS) decides who may read or change each row, and functions like `join_game` stop overbooking. |
 | **Realtime** | Watching the database and pushing changes to every phone with that screen open, so spot counts update without a refresh. Discover and Map listen to `games` (`onGamesChange`) and an open Game detail listens to its `game_players` rows (`onGamePlayersChange`), both in `src/api/games.ts`; each screen stops listening when it closes. New chat messages are published too (`messages`), and Realtime applies the same read rules, so a phone only hears messages from chats it's in. |
-| **Edge Functions** | Supabase runs `send-push` to deliver Expo notifications. The app calls `delete-account` with the signed-in user's session. The function validates the token with Auth and calls a service-role-only SQL function that deletes the Auth user and empty hosted games in one transaction. Hosted games with other joined players keep their roster and lose their host. User-owned Storage objects block deletion. Service credentials stay in the Edge runtime. |
+| **Edge Functions** | Supabase runs `send-push` to deliver Expo notifications. The app calls `delete-account` with the signed-in user's session. The function validates the token with Auth and calls a service-role-only SQL function that deletes the Auth user and empty hosted games in one transaction. Hosted games with other joined players keep their roster and lose their host. The function first removes the user's photos from the `avatars` bucket (W8-52), because the SQL function refuses while the user owns any Storage file. Service credentials stay in the Edge runtime. |
+| **Storage** | Keeping files. The public `avatars` bucket holds profile photos (W8-52): each player writes only in their own folder, and anyone can view a photo by its URL. See AVATARS in section 5. |
 | **Expo Push service** | Delivering the notification through Apple and Google so it shows on the lock screen, even when the app is closed. |
 
 For isolated testing, serve `delete-account` with `supabase functions serve delete-account --no-verify-jwt` against the local stack so the requests reach the function's own Auth check. Run `supabase test db` for the SQL tests. For the Edge integration test, set `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` from the local stack and run `deno test --allow-env --allow-net=127.0.0.1:54321` from `supabase/functions/delete-account`. The join-race test (two players taking the last spot at once) runs the same way from `supabase/tests/integration`. CI runs both in the `database` job.
@@ -286,6 +290,7 @@ erDiagram
   PROFILES ||--o{ MESSAGES : "sends"
   PROFILES ||--o{ REPORTS : "files"
   PROFILES ||--o{ PUSH_TOKENS : "has devices"
+  PROFILES ||--o{ AVATARS : "uploads photos to"
 
   PROFILES {
     uuid id PK "same as the signed-in user id"
@@ -391,6 +396,11 @@ erDiagram
     text platform "ios or android"
     timestamptz updated_at "stamped by the database"
   }
+  AVATARS {
+    text name PK "your user id, a slash, the file name"
+    uuid owner_id "who uploaded it"
+    text type "JPEG, PNG or HEIC, at most 5 MB"
+  }
 ```
 
 **Reading the boxes:** `PK` (primary key) is the column that uniquely identifies a row. `FK` (foreign key) points to a row in another table; for example, `host_id` points to the host's profile.
@@ -414,6 +424,7 @@ erDiagram
 | **BLOCKS** | Who blocked whom. Blocks are invisible to the person blocked. Games between the two are hidden both ways, neither can join the other's games, and blocking takes each of them out of the other's upcoming games (the spot goes to the waitlist, like a leave). Their profiles are hidden from each other. You can see who you blocked (through `get_blocked_players`), never who blocked you. |
 | **REPORTS** | Reports of players, games and messages for the team to review in the Supabase dashboard. The app can send reports but can't read any, not even your own. Required by the App Store. |
 | **PUSH_TOKENS** | Each phone's address for push notifications, saved by the app (`savePushToken`) and read by `send-push` (W8-18). One student can have several phones; a phone belongs to one account at a time, so when a new account saves a token, the old account's row for it is removed. Students can only see and change their own. |
+| **AVATARS** | Not a table: the public `avatars` Storage bucket (W8-52), where players upload their profile photo. Each player can add, replace and delete files only directly in `avatars/<their user id>/`; the bucket takes JPEG, PNG and HEIC up to 5 MB. Anyone can fetch a photo by its public URL, which the app saves in `PROFILES.avatar_url`. Deleting an account removes the folder first (see Edge Functions). Migration: `*_avatars_bucket.sql`; tests: `supabase/tests/avatars_bucket.test.sql` and the delete-account integration test. |
 
 **The only way to add or change games and players:** `GAMES` and `GAME_PLAYERS` have no insert policy, and `GAMES` has no update or delete policy either (hosts could edit their game's row directly until W8-05), so the app can't write rows itself. It calls these database functions (RPCs) instead. Each one uses the signed-in user (`auth.uid()`), never a user id sent by the app. Migration: `supabase/migrations/*_game_rpcs.sql`; tests: `supabase/tests/game_rpcs.test.sql`.
 
