@@ -9,7 +9,7 @@ import { DateChips } from '@/features/home/date-chips';
 import { FilterModal } from '@/features/home/filter-modal';
 import { applyFilters, countActive, EMPTY_FILTERS } from '@/features/home/filters';
 import { GameCard } from '@/features/home/game-card';
-import { HomeHeader } from '@/features/home/home-header';
+import { greetingName, HomeHeader } from '@/features/home/home-header';
 import { applySearchAndDay, DAYS, dayStart } from '@/features/home/search-and-day';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { SearchBar } from '@/features/home/search-bar';
@@ -43,7 +43,7 @@ export default function DiscoverScreen() {
   const top = (
     <View style={styles.top}>
       <HomeHeader
-        name="Panther!"
+        name={greetingName(me)}
         hasUnread={hasUnread}
         onBellPress={() => router.push('/notifications')}
         me={me}

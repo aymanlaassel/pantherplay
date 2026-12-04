@@ -27,12 +27,22 @@ export function greetingFor(hour: number): string {
   return hour < 17 ? 'Good afternoon,' : 'Good evening,';
 }
 
+// The name under the greeting (W8-56): your first name, or "Panther!" while your profile loads
+// (null) or when your name is empty.
+export const FALLBACK_NAME = 'Panther!';
+
+export function greetingName(me: MyAvatar | null): string {
+  return me?.fullName.trim().split(/\s+/)[0] || FALLBACK_NAME;
+}
+
 export function HomeHeader({ name, hasUnread, onBellPress, me = null, onAvatarPress }: HomeHeaderProps) {
   return (
     <View style={styles.row}>
-      <View>
+      <View style={styles.hello}>
         <Text style={styles.greeting}>{greetingFor(new Date().getHours())}</Text>
-        <Text style={styles.name}>{name}</Text>
+        <Text style={styles.name} numberOfLines={1}>
+          {name}
+        </Text>
       </View>
       <View style={styles.actions}>
         <Pressable onPress={onBellPress} accessibilityRole="button" accessibilityLabel="Notifications" style={styles.bell}>
@@ -59,6 +69,8 @@ export function HomeHeader({ name, hasUnread, onBellPress, me = null, onAvatarPr
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // Shrinks for a long name (cut with "…"), so the bell and photo keep their width.
+  hello: { flexShrink: 1, marginRight: space[12] },
   greeting: { ...typography['Body/Medium'], color: colors.text.muted },
   name: { ...typography['Display/Name'], color: colors.text.primary },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
