@@ -21,3 +21,4 @@ Status in brackets. Linked numbers have a written ADR. "Open" means nobody has d
 - [0008](./0008-production-supabase.md) Production Supabase on the Free plan, in a shared account **[proposed: W8-26]**
 - [0009](./0009-invisible-blocks-and-dm-privacy.md) Invisible blocks, block removes from games, and who can message me **[accepted]**
 - [0010](./0010-public-usernames.md) Public usernames for finding friends **[accepted]**
+- [0011](./0011-floating-glass-tab-bar.md) Floating glass tab bar: our own `GlassView` bar, not native tabs **[proposed: W8-64]**
