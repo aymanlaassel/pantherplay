@@ -22,7 +22,7 @@ beforeEach(() => (router.push as jest.Mock).mockClear());
 test('shows the greeting', async () => {
   await render(<DiscoverScreen />);
   expect(screen.getByText(/^Good (morning|afternoon|evening),$/)).toBeTruthy();
-  expect(screen.getByText('Panther!')).toBeTruthy();
+  expect(screen.getByText('Pat')).toBeTruthy();  // the mock profile's first name (W8-56)
   expect(screen.getAllByText('Join game')).toHaveLength(1);
   expect(screen.getByText('View game')).toBeTruthy();
 });
