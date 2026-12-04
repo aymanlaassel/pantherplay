@@ -1,6 +1,6 @@
 # Production Supabase
 
-How the **production** Supabase project is set up, and how to change it safely. Production is the database the App Store app talks to, with real students' data. Why it's on a paid plan in a shared account: [ADR 0008](./adr/0008-production-supabase.md).
+How the **production** Supabase project is set up, and how to change it safely. Production is the database the App Store app talks to, with real students' data. Why it's on the Free plan in a shared account: [ADR 0008](./adr/0008-production-supabase.md).
 
 **The one rule: never hand-edit production.** No clicking in the Table Editor to add columns, no pasting SQL into the SQL Editor. Every database change is a file in `supabase/migrations/`, reviewed in a PR, then pushed with the Supabase CLI. That way the repo always says exactly what production looks like, and PantherSoft can rebuild it from scratch.
 
@@ -23,15 +23,11 @@ The project must belong to an account PantherSoft can take over, not to a teamma
 
 At handover, PantherSoft gets the shared account's password (or is invited as Owner), and the old members are removed.
 
-## 2. Choose the Pro plan (one time)
+## 2. Stay on the Free plan
 
-The Free plan **pauses a project after a week with no activity**, and the app stops working until someone unpauses it. Production can't do that.
+Production stays on the **Free** plan; there is no paid plan. Don't add a payment card.
 
-1. **Organization → Billing → Change plan → Pro.**
-2. Add a payment card that belongs to whoever pays (team or PantherSoft), not one that will leave with a student.
-3. Keep **Spend cap** on, so a surprise can't run up a bill (usage over the plan's limits is restricted instead of billed).
-
-The plan is per organization, so pick it on the `PantherPlay` organization.
+The Free plan **pauses a project after a week with no activity**, and the app stops working until someone unpauses it. If the app can't reach the database, open the project in the dashboard and choose **Restore project**.
 
 ## 3. Create the production project (one time)
 
@@ -118,7 +114,7 @@ Rules:
 - **Never change production in the dashboard.** If someone did by accident, write a migration that matches it, or undo it, so the repo and production agree again. `supabase db diff --linked` shows differences.
 - Only push from `main`, never from a feature branch.
 - Destructive changes (dropping a column or table) delete real data. Say so in the PR and have the lead approve it.
-- Pro includes daily backups (**Database → Backups**). Check the latest one before a risky change.
+- The Free plan has no daily backups. Before a risky change, save a copy with `supabase db dump --linked -f backup.sql` (keep it out of git).
 
 ## Troubleshooting
 
