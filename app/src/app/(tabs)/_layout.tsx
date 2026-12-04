@@ -1,7 +1,8 @@
 import { Redirect, Tabs } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 
+import { getConversations } from '@/api/chat';
 import { hasConfirmedAdult, hasFinishedOnboarding } from '@/api/profile';
 import { ButtonOutline } from '@/components/button-outline';
 import { TabBar } from '@/components/tab-bar';
@@ -15,6 +16,26 @@ type Gate = 'checking' | 'confirm-adult' | 'onboarding' | 'tabs' | 'failed';
 export default function TabLayout() {
     const [gate, setGate] = useState<Gate>('checking');
     const [attempt, setAttempt] = useState(0);
+    const [unreadChats, setUnreadChats] = useState(0);
+
+    // Social's badge: how many chats have a message you haven't read. If the check fails, the last count stays.
+    const refreshUnread = useCallback(() => {
+        getConversations().then(
+            (chats) => setUnreadChats(chats.filter((chat) => chat.unread).length),
+            () => {},
+        );
+    }, []);
+
+    // Checked when the tabs open, when the app comes back to the foreground, and (below) whenever a
+    // tab comes back into view, for example after leaving a chat.
+    useEffect(() => {
+        if (gate !== 'tabs') return;
+        refreshUnread();
+        const subscription = AppState.addEventListener('change', (next) => {
+            if (next === 'active') refreshUnread();
+        });
+        return () => subscription.remove();
+    }, [gate, refreshUnread]);
 
     // Nobody reaches the tabs without confirming they're 18+ (an App Store must-have), then finishing onboarding.
     // If the check fails (no network), say so with Try again: letting them in could skip the 18+ step.
@@ -60,10 +81,12 @@ export default function TabLayout() {
     }
 
     return (
-        <Tabs tabBar={(props) => <TabBar {...props} />}>
+        <Tabs
+            screenListeners={{ focus: refreshUnread }}
+            tabBar={(props) => <TabBar {...props} badges={{ social: unreadChats }} />}>
             <Tabs.Screen name="index" options={{ title: 'Discover', headerShown: false }}/>
             <Tabs.Screen name="map" options={{ title: 'Map' }}/>
-            {/* TabBar turns this slot into the [+] button, which opens Create game. */}
+            {/* TabBar draws this slot as the round Create button beside the pill, which opens Create game. */}
             <Tabs.Screen name="create-button" options={{ title: '+' }}/>
             <Tabs.Screen name="social" options={{ title: 'Social' }}/>
             <Tabs.Screen name="profile" options={{ title: 'Profile' }}/>
