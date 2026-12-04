@@ -211,6 +211,7 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 
 - [x] In-app account deletion: Delete account deletes the account and its data, then signs out.
 - [x] Report and block for users and games: reports and blocks use Supabase, and blocked games are hidden.
+- [ ] Someone acts on reports within 24 hours: the team checks them daily with the steps in [`moderation.md`](./moderation.md). At handover, PantherSoft names its own person and backup there.
 - [ ] Real privacy policy and terms URLs (now `example.com` placeholders in `sign-in.tsx` and `settings/index.tsx`).
 - [x] The "I'm 18 or older" confirm step.
 - [x] Sign in with Apple (production setup is still required; Apple can require it when an app offers Google sign-in).
