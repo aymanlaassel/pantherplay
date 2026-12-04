@@ -110,7 +110,7 @@ cd app
 
 **Installing on an iPhone:** `development` and `preview` builds are "internal": they only install on iPhones registered with the Apple Developer team. To get yours on the list, ask to be added to the Apple Developer team, then run `eas device:create` and open the link it gives you on your phone. Build again after registering a new phone; old builds don't include it.
 
-**Icon:** the app icon is still Expo's default. It will be replaced with PantherPlay art from Figma in W8-63 (#189).
+**Icon:** the PantherPlay icon comes from Figma (App Store assets → App icon). The 1024×1024 master is `app/assets/images/icon.png` (square, no transparency; iOS rounds the corners). The Android foreground, splash image and favicon are made from it. To change the icon, replace `icon.png` and regenerate those three.
 
 ## Change the database and deploy migrations
 
@@ -216,4 +216,4 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 - [x] Sign in with Apple (production setup is still required; Apple can require it when an app offers Google sign-in).
 - [x] Push permission asked only after an explain-first screen (`(onboarding)/enable-notifications.tsx`).
 - [ ] The Google sign-in launch checklist in [`google-sign-in-setup.md`](./google-sign-in-setup.md#before-launch): publish the consent screen, remove the `exp://**` and `exps://**` redirect URLs, set a real Site URL.
-- [ ] The app icon artwork in `app/app.json` is still the Expo starter; it will be replaced from Figma art in W8-63 (#189). (`eas.json` and the EAS project are set up.) (Name, slug and bundle ids are set: `PantherPlay`, `pantherplay`, `edu.fiu.pantherplay`.)
+- [x] The PantherPlay app icon is in `app/assets/images/`, `eas.json` and the EAS project are set up. (Name, slug and bundle ids are set: `PantherPlay`, `pantherplay`, `edu.fiu.pantherplay`.)

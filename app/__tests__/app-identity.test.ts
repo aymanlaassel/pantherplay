@@ -22,6 +22,15 @@ test('Android adaptive icon background is the brand navy', () => {
   expect(expo.android.adaptiveIcon.backgroundImage).toBeUndefined();
 });
 
+test('the app icon is the PantherPlay one: 1024×1024 PNG with no transparency, used on iOS too', () => {
+  // A PNG's IHDR header: width and height at bytes 16-23, color type at byte 25 (2 = RGB, no alpha).
+  const png = readFileSync(join(__dirname, '..', expo.icon));
+  expect([png.readUInt32BE(16), png.readUInt32BE(20), png[25]]).toEqual([1024, 1024, 2]);
+  // Expo's starter icons are gone: iOS uses the top-level icon, and there's no starter monochrome icon.
+  expect(expo.ios.icon).toBeUndefined();
+  expect(expo.android.adaptiveIcon.monochromeImage).toBeUndefined();
+});
+
 test('app.json links the EAS project under the team Expo org', () => {
   expect(expo.owner).toBe('felipetrujilllos-team');
   expect(expo.extra.eas.projectId).toBe('9e02966a-c300-46bb-b97e-13be2fc26f61');

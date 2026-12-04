@@ -9,15 +9,13 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "edu.fiu.pantherplay",
-      "icon": "./assets/expo.icon",
       "usesAppleSignIn": true
     },
     "android": {
       "package": "edu.fiu.pantherplay",
       "adaptiveIcon": {
         "backgroundColor": "#002C4F",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
