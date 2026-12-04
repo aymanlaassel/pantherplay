@@ -155,6 +155,30 @@ export async function getSession(): Promise<Session | null> {
   return data.session;
 }
 
+// Match the providers checked by the delete-account Edge Function.
+export function signedInWithApple(session: Session | null): boolean {
+  const user = session?.user;
+  const providers = user?.app_metadata?.providers;
+  return (user?.identities?.some((identity) => identity.provider === 'apple') ?? false)
+    || (Array.isArray(providers) && providers.includes('apple'));
+}
+
+// Get a fresh, single-use code without changing the current Supabase session.
+// A null result means the user closed the sheet.
+export async function getAppleAuthorizationCode(): Promise<string | null> {
+  let credential: AppleAuthentication.AppleAuthenticationCredential;
+  try {
+    credential = await AppleAuthentication.signInAsync();
+  } catch (error) {
+    if ((error as { code?: string } | null)?.code === 'ERR_REQUEST_CANCELED') return null;
+    throw error;
+  }
+
+  const code = credential.authorizationCode?.trim();
+  if (!code) throw new Error('Apple did not return an authorization code.');
+  return code;
+}
+
 // The signed-in user's Supabase id (what everything is keyed on), or null if nobody is signed in.
 export async function getUserId(): Promise<string | null> {
   const session = await getSession();

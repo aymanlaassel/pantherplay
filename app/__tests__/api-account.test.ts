@@ -15,6 +15,14 @@ test('resolves when the function answers { deleted: true }', async () => {
   expect(invoke).toHaveBeenCalledWith('delete-account');
 });
 
+test('sends the Apple authorization code in the function request body', async () => {
+  invoke.mockResolvedValue({ data: { deleted: true }, error: null });
+  await deleteAccount('fresh-code');
+  expect(invoke).toHaveBeenCalledWith('delete-account', {
+    body: { appleAuthorizationCode: 'fresh-code' },
+  });
+});
+
 test('throws when the function answers with an error', async () => {
   invoke.mockResolvedValue({ data: null, error: new Error('Edge Function returned a non-2xx status code') });
   await expect(deleteAccount()).rejects.toThrow(FAILED);
