@@ -88,6 +88,30 @@ Run these from `app/` before every PR. All must pass. CI runs lint, typecheck, t
 | Smoke test (bundles the app) | `npx expo export --platform ios --output-dir /tmp/export-check` |
 | SQL tests (from the repo root, local Supabase running) | `supabase test db` |
 
+## Build the app
+
+Expo Go is fine for most work, but some things only work in a real build of the app: Sign in with Apple, push notifications and TestFlight. Those builds are made by **EAS Build**, Expo's cloud service that turns the code into an iPhone app. You run it from `app/`.
+
+**Who owns it:** the Expo project `pantherplay` belongs to the Expo organization `felipetrujilllos-team`. Its project id is saved in `app/app.json` (`extra.eas.projectId`), and push tokens read it from there. Ask Felipe to add your Expo account to the organization, then:
+
+```bash
+npm install -g eas-cli   # once
+eas login                # the Expo account Felipe added
+cd app
+```
+
+**The three build profiles** (in `app/eas.json`):
+
+| Profile | Use it for | Command |
+|---|---|---|
+| `development` | Your own test app with the developer tools built in (`expo-dev-client`). Use it to test Apple sign-in and push on a real iPhone; it loads your code from `npx expo start` like Expo Go does. | `eas build --profile development --platform ios` |
+| `preview` | A normal-looking app to hand to teammates for testing, no developer tools. | `eas build --profile preview --platform ios` |
+| `production` | The App Store / TestFlight build. The build number goes up by itself on every build. | `eas build --profile production --platform ios` |
+
+**Installing on an iPhone:** `development` and `preview` builds are "internal": they only install on iPhones registered with the Apple Developer team. To get yours on the list, ask to be added to the Apple Developer team, then run `eas device:create` and open the link it gives you on your phone. Build again after registering a new phone; old builds don't include it.
+
+**Icon:** the PantherPlay icon comes from Figma (App Store assets → App icon). The 1024×1024 master is `app/assets/images/icon.png` (square, no transparency; iOS rounds the corners). The Android foreground, splash image and favicon are made from it. To change the icon, replace `icon.png` and regenerate those three.
+
 ## Change the database and deploy migrations
 
 A **migration** is a SQL file that changes the database one step at a time. Every database change, including its Row Level Security (RLS) policies, goes in `supabase/migrations/` and nowhere else. RLS is the set of database rules deciding which rows each signed-in user can read or write.
@@ -149,7 +173,7 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 | **Supabase** organization and project | Database, Auth, Realtime, API keys, auth settings | Transfer the organization, or add PantherSoft as Owner. Saving auth settings needs Owner or Administrator. Production stays on the **Free plan** (decided Dec 3): it pauses after a week with no activity and has to be unpaused in the dashboard. |
 | **Google Cloud** project `PantherPlay` | The OAuth consent screen and OAuth client used for Google sign-in | Owned by a shared team Google account (not personal, not `@fiu.edu`). Add PantherSoft as project Owner, or hand over the shared account. |
 | **Apple Developer** program | App Store Connect, TestFlight, Sign in with Apple (service id and key) | Needed to publish on iOS. Sign in with Apple is built, but the Team capability and production credentials still need setup. See [`apple-sign-in-setup.md`](./apple-sign-in-setup.md). Who holds the membership is **(confirm with Felipe)**. |
-| **Expo / EAS** | Builds and over-the-air updates | The Expo stack uses EAS Build, but there is no `eas.json` yet; `app.json` uses the slug `pantherplay`. Whether an Expo account exists is **(confirm with Felipe)**. |
+| **Expo / EAS** | Builds and over-the-air updates | The EAS project `pantherplay` belongs to the Expo organization `felipetrujilllos-team` (project id in `app/app.json`). Add PantherSoft as organization Owner, or transfer the project. See [Build the app](#build-the-app). |
 | **GitHub** repository | Code, issues, PRs, CI (GitHub Actions) | Transfer the repo or add PantherSoft as admin. CI needs no secrets today. |
 | **Figma** file | Screen designs and the component library | Component names in the code match the Figma library. Transfer or share edit access. |
 | **Google Play Console** | Android publishing | Only if Android ships. Production Android builds also need a Google Maps API key ([ADR 0004](./adr/0004-map-tab.md)). **(confirm with Felipe)** |
@@ -179,7 +203,7 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 - The Social tab has no chat or friend-request app screens yet, although their Supabase tables, RLS rules and Realtime setup are ready. Settings does include the "Who can message me" control (friends only or everyone).
 - Settings: the Help & feedback and Report a problem rows do nothing yet.
 - The Terms and Privacy Policy are drafts, not published pages; the app still opens a placeholder URL.
-- Push registration and the `send-push` Edge Function are built, but production needs its EAS project ID, Supabase webhook/secrets and a real-device check before push delivery works.
+- Push registration and the `send-push` Edge Function are built, but production needs its Supabase webhook/secrets and a real-device check before push delivery works.
 - The sport list is a hard-coded copy in `app/src/api/sports.ts`.
 - The automatic confirmed-at-half-full rule is not built yet.
 
@@ -192,4 +216,4 @@ Outline for the FIU login swap (PantherSoft's job, not done here):
 - [x] Sign in with Apple (production setup is still required; Apple can require it when an app offers Google sign-in).
 - [x] Push permission asked only after an explain-first screen (`(onboarding)/enable-notifications.tsx`).
 - [ ] The Google sign-in launch checklist in [`google-sign-in-setup.md`](./google-sign-in-setup.md#before-launch): publish the consent screen, remove the `exp://**` and `exps://**` redirect URLs, set a real Site URL.
-- [ ] The app icon artwork in `app/app.json` is still the Expo starter, and there's no `eas.json`. (Name, slug and bundle ids are set: `PantherPlay`, `pantherplay`, `edu.fiu.pantherplay`.)
+- [x] The PantherPlay app icon is in `app/assets/images/`, `eas.json` and the EAS project are set up. (Name, slug and bundle ids are set: `PantherPlay`, `pantherplay`, `edu.fiu.pantherplay`.)

@@ -9,15 +9,13 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "edu.fiu.pantherplay",
-      "icon": "./assets/expo.icon",
       "usesAppleSignIn": true
     },
     "android": {
       "package": "edu.fiu.pantherplay",
       "adaptiveIcon": {
         "backgroundColor": "#002C4F",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -36,11 +34,25 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PantherPlay uses a photo you pick as your profile photo.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "felipetrujilllos-team",
+    "extra": {
+      "eas": {
+        "projectId": "9e02966a-c300-46bb-b97e-13be2fc26f61"
+      }
     }
   }
 }

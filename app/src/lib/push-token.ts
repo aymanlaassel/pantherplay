@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
 import { savePushToken } from '@/api/notifications';
 
 // The Expo (EAS) project id from app.json, which Expo needs to make a push token.
-// Missing until `eas init` is run under the shared Expo account.
+// Set by `eas init` under the team Expo org (W8-59); null only if app.json loses it.
 function easProjectId(): string | null {
   return Constants.expoConfig?.extra?.eas?.projectId ?? null;
 }
