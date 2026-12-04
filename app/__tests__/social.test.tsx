@@ -1,11 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { getConversations, markRead, type Conversation } from '@/api/chat';
 import { getFriends, respondToFriendRequest, type FriendsList } from '@/api/friends';
 
 import SocialScreen from '@/app/(tabs)/social';
+import { TAB_BAR_HEIGHT } from '@/components/tab-bar';
 
 const mockPush = jest.fn();
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual('react').useEffect(effect, [effect]),
@@ -186,4 +189,18 @@ test('opens the New Chat picker from Chats', async () => {
   await render(<SocialScreen />);
   await fireEvent.press(screen.getByRole('button', { name: 'New Chat' }));
   expect(mockPush).toHaveBeenCalledWith('/new-chat');
+});
+
+// The bottom padding of the scroll view holding `el`, so its last item can scroll clear of the floating tab bar (W8-55).
+function scrollBottomPadding(el: ReturnType<typeof screen.getByText>) {
+  let node: typeof el | null = el;
+  while (node && !node.props.contentContainerStyle) node = node.parent;
+  return (StyleSheet.flatten(node?.props.contentContainerStyle) as { paddingBottom?: number }).paddingBottom ?? 0;
+}
+
+test('the last chat and the last friend can scroll clear of the floating tab bar', async () => {
+  await render(<SocialScreen />);
+  expect(scrollBottomPadding(await screen.findByText('Igor'))).toBeGreaterThanOrEqual(TAB_BAR_HEIGHT);
+  await fireEvent.press(screen.getByRole('tab', { name: 'Friends' }));
+  expect(scrollBottomPadding(await screen.findByText('Felipe Torres'))).toBeGreaterThanOrEqual(TAB_BAR_HEIGHT);
 });

@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import * as profileApi from '@/api/profile';
 import type { Game, Profile } from '@/api/types';
 import ProfileScreen from '@/app/(tabs)/profile';
 import { BADGE_STATUS_LABEL } from '@/components/badge-status';
+import { TAB_BAR_HEIGHT } from '@/components/tab-bar';
 import { ProfileContent } from '@/features/profile/profile-content';
 import { endsAt, formatTimeRange } from '@/lib/format-time';
 import { mockGames, resetMockGames } from '@/mock/games';
@@ -177,4 +179,16 @@ describe('ProfileContent', () => {
     await render(<ProfileContent profile={PROFILE} gamesPlayed={0} myGames={[]} />);
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
+});
+
+// The bottom padding of the scroll view holding `el`, so its last item can scroll clear of the floating tab bar (W8-55).
+function scrollBottomPadding(el: ReturnType<typeof screen.getByText>) {
+  let node: typeof el | null = el;
+  while (node && !node.props.contentContainerStyle) node = node.parent;
+  return (StyleSheet.flatten(node?.props.contentContainerStyle) as { paddingBottom?: number }).paddingBottom ?? 0;
+}
+
+test('the last section can scroll clear of the floating tab bar', async () => {
+  await render(<ProfileContent profile={PROFILE} gamesPlayed={0} myGames={[]} />);
+  expect(scrollBottomPadding(screen.getByText('Greetings Maria!'))).toBeGreaterThanOrEqual(TAB_BAR_HEIGHT);
 });

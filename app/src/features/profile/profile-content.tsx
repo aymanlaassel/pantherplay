@@ -7,6 +7,7 @@ import type { Game, Profile } from '@/api/types';
 import { BadgeStatus } from '@/components/badge-status';
 import { Icon } from '@/components/icon';
 import { InitialsAvatar } from '@/components/initials-avatar';
+import { useTabBarSpace } from '@/components/tab-bar';
 import { endsAt, formatDay, formatTimeRange } from '@/lib/format-time';
 import { initials } from '@/lib/initials';
 import { colors, radius, space, typography } from '@/theme';
@@ -26,8 +27,9 @@ type ProfileContentProps = {
 };
 
 export function ProfileContent({ profile, gamesPlayed, myGames }: ProfileContentProps) {
+  const tabBarSpace = useTabBarSpace();
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.greeting} numberOfLines={2}>
@@ -127,7 +129,6 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: space[20],
     paddingTop: space[20],
-    paddingBottom: space[20],
   },
   header: {
     flexDirection: 'row',
