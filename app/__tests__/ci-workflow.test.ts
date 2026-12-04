@@ -42,3 +42,9 @@ test('app job bundles the iOS app (smoke test) after the tests', () => {
   expect(smoke).toBeGreaterThan(tests);
   expect(app).not.toMatch(/continue-on-error/);
 });
+
+test('functions job runs the delete-account Apple unit tests (W8-58)', () => {
+  const functions = block('jobs').match(/^ {2}functions:\n((?: {4,}.*\n|\s*#.*\n|\n)*)/m)?.[1] ?? '';
+  expect(functions).toMatch(/^ {6}- run: deno test --frozen apple\.test\.ts\n {8}working-directory: supabase\/functions\/delete-account$/m);
+  expect(functions).not.toMatch(/continue-on-error/);
+});
