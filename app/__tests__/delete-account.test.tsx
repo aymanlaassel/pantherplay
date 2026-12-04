@@ -4,11 +4,17 @@ import { router } from 'expo-router';
 import { deleteAccount } from '@/api/account';
 import RootLayout from '@/app/_layout';
 import DeleteAccountScreen from '@/app/settings/delete-account';
-import { getSession, onAuthChange, signOut, type Session } from '@/lib/auth';
+import { getAppleAuthorizationCode, getSession, onAuthChange, signedInWithApple, signOut, type Session } from '@/lib/auth';
 
 jest.mock('@/api/usernames', () => ({ getMyUsername: jest.fn(async () => 'test_handle') }));
 jest.mock('@/api/account', () => ({ deleteAccount: jest.fn() }));
-jest.mock('@/lib/auth', () => ({ getSession: jest.fn(), onAuthChange: jest.fn(), signOut: jest.fn() }));
+jest.mock('@/lib/auth', () => ({
+  getAppleAuthorizationCode: jest.fn(),
+  getSession: jest.fn(),
+  onAuthChange: jest.fn(),
+  signedInWithApple: jest.fn(),
+  signOut: jest.fn(),
+}));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn() }));
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
@@ -45,6 +51,7 @@ beforeEach(() => {
   jest.mocked(deleteAccount).mockResolvedValue();
   jest.mocked(signOut).mockResolvedValue();
   jest.mocked(getSession).mockResolvedValue(null);
+  jest.mocked(signedInWithApple).mockReturnValue(false);
   jest.mocked(onAuthChange).mockReturnValue(jest.fn());
 });
 
@@ -80,6 +87,43 @@ test.each(['Cancel', 'Back'])('%s returns without requesting deletion', async (l
   await fireEvent.press(screen.getByRole('button', { name: label }));
   expect(router.back).toHaveBeenCalledTimes(1);
   expect(deleteAccount).not.toHaveBeenCalled();
+});
+
+test('deletes a Google account without opening the Apple sheet or sending a code', async () => {
+  jest.mocked(getSession).mockResolvedValueOnce(session);
+  await render(<DeleteAccountScreen />);
+  await fireEvent.changeText(input(), 'DELETE');
+  await fireEvent.press(button());
+  expect(getAppleAuthorizationCode).not.toHaveBeenCalled();
+  expect(deleteAccount).toHaveBeenCalledWith();
+});
+
+test('closing the Apple sheet keeps the account and shows no error', async () => {
+  jest.mocked(signedInWithApple).mockReturnValue(true);
+  jest.mocked(getAppleAuthorizationCode).mockResolvedValueOnce(null);
+  await render(<DeleteAccountScreen />);
+  await fireEvent.changeText(input(), 'DELETE');
+  await fireEvent.press(button());
+  expect(getAppleAuthorizationCode).toHaveBeenCalledTimes(1);
+  expect(deleteAccount).not.toHaveBeenCalled();
+  expect(signOut).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(button()).toBeEnabled();
+});
+
+test('an Apple deletion retry gets a fresh code after the function fails', async () => {
+  jest.mocked(signedInWithApple).mockReturnValue(true);
+  jest.mocked(getAppleAuthorizationCode).mockResolvedValueOnce('first-code').mockResolvedValueOnce('second-code');
+  jest.mocked(deleteAccount).mockRejectedValueOnce(new Error('Deletion failed'));
+  await render(<DeleteAccountScreen />);
+  await fireEvent.changeText(input(), 'DELETE');
+  await fireEvent.press(button());
+  expect(screen.getByRole('alert')).toHaveTextContent(/Could not confirm account deletion/);
+  expect(signOut).not.toHaveBeenCalled();
+  await fireEvent.press(button());
+  expect(deleteAccount).toHaveBeenNthCalledWith(1, 'first-code');
+  expect(deleteAccount).toHaveBeenNthCalledWith(2, 'second-code');
+  expect(signOut).toHaveBeenCalledTimes(1);
 });
 
 test('blocks repeated requests until the deletion response arrives', async () => {
@@ -124,7 +168,7 @@ test('signs out after confirmed deletion and the auth gate shows Welcome', async
 });
 
 test('retries session cleanup without requesting deletion again', async () => {
-  jest.mocked(getSession).mockResolvedValueOnce(session);
+  jest.mocked(getSession).mockResolvedValueOnce(session).mockResolvedValueOnce(session);
   await render(<DeleteAccountScreen />);
   await fireEvent.changeText(input(), 'DELETE');
   await fireEvent.press(button());

@@ -8,7 +8,7 @@ import { deleteAccount } from '@/api/account';
 import { ButtonFilled } from '@/components/button-filled';
 import { Field } from '@/components/field';
 import { Icon } from '@/components/icon';
-import { getSession, signOut } from '@/lib/auth';
+import { getAppleAuthorizationCode, getSession, signedInWithApple, signOut } from '@/lib/auth';
 import { colors, radius, space, typography } from '@/theme';
 
 const deletedData = [
@@ -37,7 +37,13 @@ export default function DeleteAccountScreen() {
     let deletionSucceeded = deleted;
     try {
       if (!deletionSucceeded) {
-        await deleteAccount();
+        if (signedInWithApple(await getSession())) {
+          const code = await getAppleAuthorizationCode();
+          if (code === null) return;
+          await deleteAccount(code);
+        } else {
+          await deleteAccount();
+        }
         deletionSucceeded = true;
         setDeleted(true);
       }

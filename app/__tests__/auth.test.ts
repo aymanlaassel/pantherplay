@@ -2,7 +2,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
-import { canSignInWithApple, getSession, onAuthChange, signIn, signInWithApple, signOut } from '@/lib/auth';
+import { canSignInWithApple, getAppleAuthorizationCode, getSession, onAuthChange, signedInWithApple, signIn, signInWithApple, signOut, type Session } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 
 jest.mock('expo-linking', () => ({ createURL: () => 'pantherplay://auth/callback' }));
@@ -108,6 +108,32 @@ test('onAuthChange passes each new session to the callback and can stop listenin
 
   stop();
   expect(unsubscribe).toHaveBeenCalled();
+});
+
+describe('Apple authorization for deletion', () => {
+  test.each([
+    [{ identities: [{ provider: 'apple' }] }, true],
+    [{ app_metadata: { providers: ['google', 'apple'] } }, true],
+    [{ identities: [{ provider: 'google' }], app_metadata: { providers: ['google'] } }, false],
+  ])('detects Apple accounts from the session user %j', (user, expected) => {
+    expect(signedInWithApple({ user } as Session)).toBe(expected);
+  });
+
+  test('gets a code without requesting profile scopes or signing in to Supabase', async () => {
+    const appleSheet = jest.mocked(AppleAuthentication.signInAsync);
+    appleSheet.mockResolvedValueOnce({ authorizationCode: 'fresh-code' } as AppleAuthentication.AppleAuthenticationCredential);
+    await expect(getAppleAuthorizationCode()).resolves.toBe('fresh-code');
+    expect(appleSheet).toHaveBeenLastCalledWith();
+    expect(supabase.auth.signInWithIdToken).not.toHaveBeenCalled();
+  });
+
+  test('distinguishes cancellation from a missing code', async () => {
+    const appleSheet = jest.mocked(AppleAuthentication.signInAsync);
+    appleSheet.mockRejectedValueOnce(Object.assign(new Error('canceled'), { code: 'ERR_REQUEST_CANCELED' }));
+    await expect(getAppleAuthorizationCode()).resolves.toBeNull();
+    appleSheet.mockResolvedValueOnce({ authorizationCode: null } as AppleAuthentication.AppleAuthenticationCredential);
+    await expect(getAppleAuthorizationCode()).rejects.toThrow('Apple did not return an authorization code.');
+  });
 });
 
 describe('Sign in with Apple', () => {
