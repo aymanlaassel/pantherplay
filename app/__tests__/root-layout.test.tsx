@@ -159,6 +159,12 @@ describe('auth gate', () => {
       expect(screen.getByTestId(`route-${route}`).props.options).toEqual({ headerShown: false });
     }
   });
+
+  test("Chat's back button is just the arrow, not the hidden tabs' route name \"(tabs)\"", async () => {
+    mockGetSession.mockResolvedValue(SESSION);
+    await render(<RootLayout />);
+    expect(screen.getByTestId('route-chat/[id]').props.options).toEqual({ headerBackButtonDisplayMode: 'minimal' });
+  });
 });
 
 test('a saved session without a username can only reach username setup', async () => {

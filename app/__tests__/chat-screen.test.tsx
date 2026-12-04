@@ -87,7 +87,7 @@ test('merges incoming messages, catches up on reconnect and removes the subscrip
   const tree = await open();
   await act(async () => incoming(second.id));
   expect(screen.getByText(second.body)).toBeTruthy();
-  expect(screen.getAllByText(sender.fullName)).toHaveLength(2);
+  expect(screen.getAllByText(sender.fullName)).toHaveLength(1);  // once per run of messages (W8-57)
   await act(async () => online(false));
   expect(screen.getByText('Connecting to live messages…')).toBeTruthy();
   jest.mocked(chat.getMessages).mockResolvedValue([first, second, sent]);

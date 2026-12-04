@@ -12,7 +12,11 @@ import { ButtonFilled } from '@/components/button-filled';
 import { ButtonOutline } from '@/components/button-outline';
 import { inputBox } from '@/components/field';
 import { Icon } from '@/components/icon';
+import { ChatTitle } from '@/features/chat/chat-title';
+import { runPositions } from '@/features/chat/message-runs';
+import { SENDER_AVATAR_SIZE, SenderAvatar } from '@/features/chat/sender-avatar';
 import { useChat } from '@/features/chat/use-chat';
+import { useChatPartner } from '@/features/chat/use-chat-partner';
 import { ReportSheet } from '@/features/safety/report-sheet';
 import { colors, radius, space, typography } from '@/theme';
 
@@ -48,9 +52,15 @@ function Chat({ id }: { id: string }) {
   };
 
   const selected = chat.status === 'ready' ? chat.messages.find((message) => message.id === selectedId) : undefined;
+  // W8-57: a direct chat's header shows the other person's photo; a game chat shows each sender's
+  // name above their first message in a row and their photo beside the last.
+  const direct = chat.status === 'ready' && chat.conversation.kind === 'direct';
+  const partner = useChatPartner(id, direct);
+  const runs = chat.status === 'ready' ? runPositions(chat.messages) : new Map<string, never>();
+  const title = chat.status === 'ready' ? chat.conversation.title : 'Chat';
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: chat.status === 'ready' ? chat.conversation.title : 'Chat' }} />
+      <Stack.Screen options={{ title, ...(direct ? { headerTitle: () => <ChatTitle title={title} partner={partner} /> } : {}) }} />
       {chat.status === 'loading' ? (
         <ActivityIndicator accessibilityLabel="Loading chat" color={colors.icon.active} style={styles.status} />
       ) : null}
@@ -83,19 +93,26 @@ function Chat({ id }: { id: string }) {
             renderItem={({ item }) => {
               const mine = item.senderId === chat.conversation.userId;
               const report = () => setSelectedId(item.id);
+              const showSender = chat.conversation.kind === 'game' && !mine;
+              const run = runs.get(item.id) ?? { first: true, last: true };
               return (
-                <View style={[styles.row, mine && styles.ownRow]}>
-                  <Pressable style={[styles.bubble, mine && styles.ownBubble]} onLongPress={mine ? undefined : report}>
-                    {chat.conversation.kind === 'game' && !mine ? (
-                      <Text style={styles.sender}>{item.sender?.fullName ?? HIDDEN_PLAYER_NAME}</Text>
-                    ) : null}
-                    <Text style={[styles.body, mine && styles.ownText]}>{item.body}</Text>
-                  </Pressable>
-                  {!mine ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel="Message options" onPress={report} style={styles.more}>
-                      <Icon name="more" size={20} color={colors.icon.muted} />
-                    </Pressable>
+                <View>
+                  {showSender && run.first ? (
+                    <Text style={styles.sender}>{item.sender?.fullName ?? HIDDEN_PLAYER_NAME}</Text>
                   ) : null}
+                  <View style={[styles.row, mine && styles.ownRow]}>
+                    {showSender ? (
+                      <View style={styles.avatarSlot}>{run.last ? <SenderAvatar profile={item.sender} /> : null}</View>
+                    ) : null}
+                    <Pressable style={[styles.bubble, mine && styles.ownBubble]} onLongPress={mine ? undefined : report}>
+                      <Text style={[styles.body, mine && styles.ownText]}>{item.body}</Text>
+                    </Pressable>
+                    {!mine ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel="Message options" onPress={report} style={styles.more}>
+                        <Icon name="more" size={20} color={colors.icon.muted} />
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </View>
               );
             }}
@@ -145,7 +162,10 @@ const styles = StyleSheet.create({
   ownRow: { justifyContent: 'flex-end' },
   bubble: { maxWidth: '85%', padding: space[12], gap: space[4], borderRadius: radius.card, backgroundColor: colors.bg.surface },
   ownBubble: { backgroundColor: colors.bg.brand },
-  sender: { ...typography.Label, color: colors.text.muted },
+  // The name lines up with the bubbles, past the photo column.
+  sender: { ...typography.Label, color: colors.text.muted, marginLeft: SENDER_AVATAR_SIZE + space[8], marginBottom: space[4] },
+  // Holds the sender's photo on the last message of a run, and keeps the other bubbles lined up.
+  avatarSlot: { width: SENDER_AVATAR_SIZE, marginRight: space[8], alignSelf: 'flex-end' },
   body: { ...typography['Body/Regular'], lineHeight: 21, color: colors.text.primary },
   ownText: { color: colors.text.inverse },
   more: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
