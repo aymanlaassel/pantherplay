@@ -149,3 +149,56 @@ Deno.test('local avatars: own folder only, 5 MB and image types, and delete-acco
     }
   }
 });
+
+// W8-58: an Apple user must send a fresh Apple authorization code, and the account stays if the
+// revoke can't happen. The local stack has no Apple sign-in, so the user is marked as an Apple user
+// through app_metadata (which only the service role can write), and has no Apple secrets set.
+Deno.test('local delete-account keeps an Apple user without a code, or without the Apple secrets', async () => {
+  const url = new URL(Deno.env.get('SUPABASE_URL') ?? 'http://127.0.0.1:54321');
+  assert(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname),
+    'Account deletion tests require an isolated local Supabase stack');
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  assert(anonKey && serviceKey, 'Provide credentials from the local Supabase stack');
+  const options = { auth: { persistSession: false, autoRefreshToken: false } };
+  const admin = createClient(url.origin, serviceKey, options);
+  const client = createClient(url.origin, anonKey, options);
+
+  const credentials = { email: `${crypto.randomUUID()}@example.test`, password: crypto.randomUUID() };
+  const { data, error } = await admin.auth.admin.createUser({ ...credentials, email_confirm: true });
+  assert(!error && data.user, 'Could not create a local test user');
+  const id = data.user.id;
+  try {
+    const marked = await admin.auth.admin.updateUserById(id, { app_metadata: { providers: ['email', 'apple'] } });
+    assertEquals(marked.error, null);
+    const signedIn = await client.auth.signInWithPassword(credentials);
+    assert(!signedIn.error && signedIn.data.session, 'Could not sign in the local caller');
+    const token = signedIn.data.session.access_token;
+    const { data: { user } } = await client.auth.getUser(token);
+    assert(Array.isArray(user?.app_metadata.providers) && user.app_metadata.providers.includes('apple'),
+      'The local user must look like an Apple user to the function');
+
+    const call = (body: string) => fetch(new URL('/functions/v1/delete-account', url), {
+      method: 'POST',
+      headers: { apikey: anonKey, 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body,
+      redirect: 'error',
+    });
+
+    for (const body of ['{}', '', JSON.stringify({ appleAuthorizationCode: '   ' }), JSON.stringify({ appleAuthorizationCode: 42 })]) {
+      const refused = await call(body);
+      assertEquals(refused.status, 400, `No usable code (${body || 'empty body'}) must refuse`);
+      assertEquals(await refused.json(), { message: 'Unable to delete account' });
+    }
+    assert((await admin.auth.admin.getUserById(id)).data.user, 'An Apple user without a code keeps their account');
+
+    // With a code but no Apple identity or secrets here, the revoke can't happen, so nothing is deleted.
+    const unconfigured = await call(JSON.stringify({ appleAuthorizationCode: 'code-from-app' }));
+    assertEquals(unconfigured.status, 500);
+    assertEquals(await unconfigured.json(), { message: 'Unable to delete account' });
+    assert((await admin.auth.admin.getUserById(id)).data.user, 'The account stays when the revoke can\'t run');
+  } finally {
+    const { error } = await admin.auth.admin.deleteUser(id);
+    assert(!error || error.status === 404, 'Could not clean up a local test user');
+  }
+});

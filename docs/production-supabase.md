@@ -75,6 +75,13 @@ supabase secrets set NAME=value          # for each secret the function's setup 
 
 Each function's setup doc (for example `docs/push-notifications-setup.md`) says which secrets and database webhooks it needs. Secrets go only into Supabase, never into the repo.
 
+| Function | Secrets | What they are |
+|---|---|---|
+| `send-push` | `PUSH_WEBHOOK_SECRET` (and `EXPO_ACCESS_TOKEN` only if Expo's Enhanced push security is on) | See `docs/push-notifications-setup.md` |
+| `delete-account` | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Sign in with Apple revocation (W8-58). From the Apple Developer account: the Team ID, and a key with **Sign in with Apple** turned on (its Key ID, and the contents of its `.p8` file as `APPLE_PRIVATE_KEY`). Until all three are set, deleting an Apple user's account fails on purpose (Apple requires the revoke); Google users aren't affected. |
+
+For the `.p8` file, run `supabase secrets set APPLE_PRIVATE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"` so its line breaks are kept, then delete your local copy or keep it only in the password manager.
+
 ## 7. Where the keys go
 
 In the dashboard, **Project Settings → API Keys** shows the project URL and keys.

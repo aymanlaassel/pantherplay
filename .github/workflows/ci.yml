@@ -89,8 +89,9 @@ jobs:
           deno test --frozen --allow-env=SUPABASE_URL,SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY \
             --allow-net=127.0.0.1:54321 join-race.integration.test.ts
 
-  # Type-checks the send-push Edge Function and runs its tests. Edge Functions run on Deno, not Node,
-  # so this is separate from the app job. Runs inside the function's folder so Deno finds its deno.json.
+  # Type-checks the send-push and delete-account Edge Functions and runs their unit tests. Edge Functions
+  # run on Deno, not Node, so this is separate from the app job. Each step runs inside its function's
+  # folder so Deno finds its deno.json. (delete-account's integration test needs a stack: see database.)
   functions:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -104,3 +105,8 @@ jobs:
           deno-version: v2.x
       - run: deno check index.ts
       - run: deno test
+      # W8-58: the Sign in with Apple revoke, with Apple played by a fake fetch.
+      - run: deno check --frozen index.ts apple.ts apple.test.ts
+        working-directory: supabase/functions/delete-account
+      - run: deno test --frozen apple.test.ts
+        working-directory: supabase/functions/delete-account
